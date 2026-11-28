@@ -1,0 +1,750 @@
+import { chromium } from 'playwright';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import assert from 'node:assert/strict';
+
+const EXT = resolve(import.meta.dirname, '..');
+const CHROME = process.env.CHROME_PATH;
+const REAL = 'maple river window ninety';
+const NEXT = 'copper tiger meadow seven';
+const DECOY = 'sunny garden lantern';
+
+const results = [];
+const only = process.argv[2];
+
+async function test(name, fn) {
+  if (only && !name.toLowerCase().includes(only.toLowerCase())) return;
+  const start = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true, ms: Date.now() - start });
+    console.log(`  ✓ ${name}`);
+  } catch (e) {
+    if (process.env.SHOTS) await page?.screenshot({ path: join(process.env.SHOTS, `${results.length}.png`) }).catch(() => {});
+    results.push({ name, ok: false, error: e.message.split('\n')[0] });
+    console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`);
+  }
+}
+
+const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'tuckmark-')), {
+  executablePath: CHROME,
+  headless: true,
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+  viewport: { width: 400, height: 640 },
+  acceptDownloads: true
+});
+
+const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker'));
+const id = new URL(worker.url()).host;
+let page;
+const errors = [];
+
+async function open(view) {
+  page?.isClosed() === false && (await page.close());
+  page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`chrome-extension://${id}/popup.html?tab${view ? `&view=${view}` : ''}`);
+  await page.waitForSelector('#app > *');
+  await page.waitForTimeout(150);
+  return page;
+}
+
+const app = (fn, arg) => page.evaluate(
+  `(async () => { const { app } = await import('./js/app.js'); return (${fn})(app, ${JSON.stringify(arg ?? null)}); })()`
+);
+
+const store = (area = 'local') => page.evaluate((a) => chrome.storage[a].get(null), area);
+const text = () => page.locator('#app').innerText();
+const button = (name) => page.getByRole('button', { name, exact: true });
+const passwords = () => page.locator('input[type=password]');
+const settle = (ms = 300) => page.waitForTimeout(ms);
+
+async function waitText(t, timeout = 15000) {
+  await page.getByText(t, { exact: false }).first().waitFor({ timeout });
+}
+
+async function unlock(passphrase) {
+  await passwords().first().fill(passphrase);
+  await button('Unlock').click();
+  await page.waitForFunction(() => !document.querySelector('form .badge.solid') || document.querySelector('.error:not(:empty)'), null, { timeout: 15000 });
+  await settle();
+}
+
+async function lock() {
+  await app((a) => a.lock());
+  await waitText('Tuckmark is locked');
+}
+
+async function save(title, url, folder, newFolder) {
+  await app((a, [t, u]) => a.go('save', { title: t, url: u }), [title, url]);
+  if (newFolder) {
+    await button('New folder').click();
+    await page.getByLabel('New folder name').fill(newFolder);
+  } else if (folder) {
+    await page.getByRole('radio', { name: new RegExp(`^${folder}`) }).click();
+  }
+  await page.locator('form button[type=submit]').click();
+  await page.waitForSelector('.tabs');
+  await settle();
+}
+
+const data = () => app((a) => a.data);
+
+console.log('\nTuckmark end-to-end tests\n');
+await open();
+
+let recoveryCode;
+
+await test('Setup rejects a weak passphrase', async () => {
+  await passwords().nth(0).fill('1234');
+  await passwords().nth(1).fill('1234');
+  await button('Continue').click();
+  await waitText('Use at least 10 characters');
+  assert.equal((await store()).record, undefined);
+});
+
+await test('Setup rejects passphrases that do not match', async () => {
+  await passwords().nth(0).fill(REAL);
+  await passwords().nth(1).fill(REAL + 'x');
+  await button('Continue').click();
+  await waitText("don't match");
+});
+
+await test('Strength meter rates four words as strong', async () => {
+  await passwords().nth(0).fill(REAL);
+  assert.match(await page.locator('.meter-label').innerText(), /strong · 4 words/i);
+});
+
+await test('Setup creates the vault and shows a recovery code', async () => {
+  await passwords().nth(1).fill(REAL);
+  await button('Continue').click();
+  await page.waitForSelector('.code', { timeout: 15000 });
+  recoveryCode = await page.locator('.code').innerText();
+  assert.match(recoveryCode, /^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/);
+  assert.ok((await store()).record);
+});
+
+await test('Recovery screen needs the box ticked', async () => {
+  await button('Open my vault').click();
+  await waitText('Save the code first');
+  assert.ok(await page.locator('.code').isVisible());
+});
+
+await test('Recovery code: Copy', async () => {
+  await page.evaluate(() => {
+    window.copied = [];
+    navigator.clipboard.writeText = (t) => (window.copied.push(t), Promise.resolve());
+  });
+  await button('Copy').click();
+  assert.deepEqual(await page.evaluate(() => window.copied), [recoveryCode].map(String));
+});
+
+await test('Recovery code: Download', async () => {
+  const [download] = await Promise.all([page.waitForEvent('download'), button('Download').click()]);
+  assert.equal(download.suggestedFilename(), 'tuckmark-recovery-code.txt');
+  assert.ok(readFileSync(await download.path(), 'utf8').includes(recoveryCode));
+});
+
+await test('Recovery code: Print page shows the code once', async () => {
+  const [printPage] = await Promise.all([context.waitForEvent('page'), button('Print').click()]);
+  await printPage.waitForLoadState();
+  await printPage.waitForFunction(() => document.getElementById('code').textContent.includes('-'));
+  assert.equal(await printPage.locator('#code').innerText(), recoveryCode);
+  assert.equal((await store('session')).printCode, undefined);
+  await printPage.close().catch(() => {});
+});
+
+await test('Recovery code: Gmail and Keep never put the code in the address', async () => {
+  for (const name of ['Gmail', 'Google Keep']) {
+    const [tab] = await Promise.all([context.waitForEvent('page'), button(name).click()]);
+    assert.ok(!tab.url().includes(recoveryCode.slice(0, 5)), `${name} URL contains the code`);
+    assert.match(tab.url(), name === 'Gmail' ? /mail\.google\.com/ : /keep\.google\.com/);
+    await tab.close().catch(() => {});
+  }
+  assert.ok((await page.evaluate(() => window.copied.at(-1))).includes(recoveryCode));
+});
+
+await test('Opening the vault shows an empty library', async () => {
+  await page.locator('#saved').check();
+  await button('Open my vault').click();
+  await page.waitForSelector('.tabs');
+  await waitText('Start your private library');
+});
+
+await test('Save a page into a new folder', async () => {
+  await save('Sourdough guide', 'https://www.kingarthurbaking.com/sourdough', null, 'Recipes');
+  const d = await data();
+  const folder = d.folders.find((f) => f.name === 'Recipes');
+  assert.ok(folder);
+  assert.equal(d.bookmarks[0].folderId, folder.id);
+  await waitText('Recipes 1');
+});
+
+await test('Next save preselects the last used folder', async () => {
+  await app((a) => a.go('save', { title: 'x', url: 'https://example.com' }));
+  assert.equal(await page.getByRole('radio', { name: /^Recipes/ }).getAttribute('aria-checked'), 'true');
+  assert.match(await page.locator('form button[type=submit]').innerText(), /Save to Recipes/);
+});
+
+await test('Save rejects a non-web address', async () => {
+  await page.getByLabel('Address').fill('ftp://files.example.com');
+  await page.locator('form button[type=submit]').click();
+  await waitText('starting with https://');
+  assert.equal((await data()).bookmarks.length, 1);
+});
+
+await test('Save asks for a name when creating a folder', async () => {
+  await page.getByLabel('Address').fill('https://example.com');
+  await button('New folder').click();
+  await page.locator('form button[type=submit]').click();
+  await waitText('Give the new folder a name');
+});
+
+await test('Save more pages into existing folders', async () => {
+  await save('Quarterly roadmap', 'https://docs.google.com/document/d/roadmap', 'Work');
+  await save('Team wiki', 'https://www.notion.so/team', 'Work');
+  await save('Long reads', 'https://medium.com/me/lists', 'Reading');
+  assert.equal((await data()).bookmarks.length, 4);
+});
+
+await test('Search filters bookmarks by title and address', async () => {
+  await page.getByPlaceholder('Search your vault').fill('notion');
+  await settle(150);
+  assert.equal(await page.locator('.row').count(), 1);
+  await page.getByPlaceholder('Search your vault').fill('');
+  await settle(150);
+  assert.equal(await page.locator('.row').count(), 4);
+});
+
+await test('Folder chips filter the list', async () => {
+  await page.getByRole('button', { name: /^Work 2$/ }).click();
+  assert.equal(await page.locator('.row').count(), 2);
+  await page.getByRole('button', { name: /^All 4$/ }).click();
+  assert.equal(await page.locator('.row').count(), 4);
+});
+
+await test('Edit a bookmark: rename and move', async () => {
+  await page.getByRole('button', { name: 'Edit Long reads' }).click();
+  await page.getByLabel('Name').fill('Weekend reading');
+  await page.getByRole('radio', { name: /^Personal/ }).click();
+  await page.locator('form button[type=submit]').click();
+  await page.waitForSelector('.tabs');
+  const b = (await data()).bookmarks.find((x) => x.title === 'Weekend reading');
+  const personal = (await data()).folders.find((f) => f.name === 'Personal');
+  assert.equal(b.folderId, personal.id);
+});
+
+await test('Delete a bookmark needs two clicks', async () => {
+  await page.getByRole('button', { name: 'Edit Weekend reading' }).click();
+  await button('Delete').click();
+  assert.equal((await data()).bookmarks.length, 4);
+  await button('Click again to delete').click();
+  await page.waitForSelector('.tabs');
+  assert.equal((await data()).bookmarks.length, 3);
+});
+
+await test('The current page shows Save, or Edit once saved', async () => {
+  await app((a) => { a.tab = { url: 'https://www.notion.so/team', title: 'Team wiki' }; a.refresh(); });
+  await waitText('Saved in Work');
+  await app((a) => { a.tab = { url: 'https://new.example.com/', title: 'New page' }; a.refresh(); });
+  await waitText('This page · new.example.com');
+  await app((a) => { a.tab = null; a.refresh(); });
+});
+
+await test('Normal mode opens a normal tab and counts the visit', async () => {
+  await page.evaluate(() => {
+    window.calls = [];
+    window.realCreate = chrome.tabs.create;
+    chrome.tabs.create = async (o) => (window.calls.push(['tab', o]), {});
+  });
+  await page.locator('.row-main', { hasText: 'Team wiki' }).click();
+  await settle();
+  assert.deepEqual(await page.evaluate(() => window.calls), [['tab', { url: 'https://www.notion.so/team' }]]);
+  const b = (await data()).bookmarks.find((x) => x.title === 'Team wiki');
+  assert.equal(b.visits, 1);
+  await page.evaluate(() => { chrome.tabs.create = window.realCreate; });
+});
+
+await test('Incognito mode without permission shows a hint and opens nothing', async () => {
+  await page.getByRole('radio', { name: 'Incognito' }).click();
+  const before = context.pages().length;
+  await page.locator('.row-main', { hasText: 'Quarterly roadmap' }).click();
+  await waitText('Allow in Incognito');
+  assert.equal(context.pages().length, before);
+});
+
+await test('Open mode is remembered between opens', async () => {
+  await open();
+  assert.equal(await page.getByRole('radio', { name: 'Incognito' }).getAttribute('aria-checked'), 'true');
+});
+
+await test('Turning off "remember" resets to Normal', async () => {
+  await app((a) => a.go('settings'));
+  await page.getByRole('switch', { name: 'Remember open mode' }).click();
+  await open();
+  assert.equal(await page.getByRole('radio', { name: 'Normal' }).getAttribute('aria-checked'), 'true');
+  await app((a) => a.go('settings'));
+  await page.getByRole('switch', { name: 'Remember open mode' }).click();
+  await app((a) => a.go('library'));
+});
+
+await test('Notes: an empty note is not saved', async () => {
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  await button('New note').click();
+  await page.getByRole('button', { name: 'Back to notes' }).click();
+  assert.equal((await data()).notes.length, 0);
+  await waitText('Write your first private note');
+});
+
+await test('Notes: create and autosave', async () => {
+  await button('New note').click();
+  await page.getByLabel('Title').fill('Q1 planning');
+  await page.getByLabel('Note', { exact: true }).fill('Goals\nLaunch onboarding');
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  const n = (await data()).notes;
+  assert.equal(n.length, 1);
+  assert.equal(n[0].title, 'Q1 planning');
+});
+
+await test('Notes: toolbar adds a checklist item', async () => {
+  await page.getByLabel('Note', { exact: true }).press('End');
+  await page.getByRole('button', { name: 'Checklist' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  assert.match((await data()).notes[0].body, /- \[ \] /);
+});
+
+await test('Notes: move to a new folder from the editor', async () => {
+  await page.getByLabel('Folder', { exact: true }).selectOption('__new');
+  await page.getByLabel('New folder').fill('Planning');
+  await button('Create').click();
+  await settle(800);
+  const d = await data();
+  assert.equal(d.notes[0].folderId, d.folders.find((f) => f.name === 'Planning').id);
+});
+
+await test('Notes: list groups by folder and search works', async () => {
+  await page.getByRole('button', { name: 'Back to notes' }).click();
+  await waitText('Planning');
+  await page.getByPlaceholder('Search notes').fill('nothing like this');
+  await waitText('No notes match');
+  await page.getByPlaceholder('Search notes').fill('onboarding');
+  assert.equal(await page.locator('.note-card').count(), 1);
+});
+
+await test('Notes: delete needs two clicks', async () => {
+  await page.locator('.note-card').first().click();
+  await page.getByRole('button', { name: 'Delete note' }).click();
+  assert.equal((await data()).notes.length, 1);
+  await page.getByRole('button', { name: 'Click again to delete' }).click();
+  await page.waitForSelector('.groups');
+  assert.equal((await data()).notes.length, 0);
+  await page.getByPlaceholder('Search notes').fill('');
+});
+
+await test('Stored data never contains titles, addresses or the passphrase', async () => {
+  const raw = JSON.stringify(await store()) + JSON.stringify(await store('sync'));
+  for (const s of ['Quarterly roadmap', 'notion.so', 'Recipes', REAL]) assert.ok(!raw.includes(s), `found "${s}"`);
+});
+
+await test('Wrong passphrase shows an error and counts down tries', async () => {
+  await lock();
+  for (let i = 0; i < 2; i++) await unlock('wrong passphrase');
+  await waitText("That passphrase isn't right. 3 tries left");
+});
+
+await test('Five wrong tries start a wait and disable the field', async () => {
+  for (let i = 0; i < 3; i++) await unlock('wrong passphrase');
+  await waitText('Too many tries');
+  assert.ok(await passwords().first().isDisabled());
+  await open();
+  await waitText('Too many tries');
+  await page.evaluate(() => chrome.storage.local.set({ tries: { count: 5, until: Date.now() - 1 } }));
+  await open();
+  assert.ok(await passwords().first().isEnabled());
+});
+
+await test('The right passphrase unlocks and clears the tries', async () => {
+  await unlock(REAL);
+  await page.waitForSelector('.tabs');
+  assert.equal((await store()).tries.count, 0);
+});
+
+await test('Theme: Dark, Light and System', async () => {
+  await app((a) => a.go('settings'));
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(23, 25, 30)');
+  await open();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+  await app((a) => a.go('settings'));
+  await page.getByRole('radio', { name: 'Light' }).click();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(255, 255, 255)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.getByRole('radio', { name: 'System' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(23, 25, 30)');
+  await page.emulateMedia({ colorScheme: 'light' });
+});
+
+await test('Auto-lock: an idle session locks on next open', async () => {
+  await page.evaluate(async () => {
+    const { unlocked } = await chrome.storage.session.get('unlocked');
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 6 * 60_000 } });
+  });
+  await open();
+  await waitText('Tuckmark is locked');
+  await unlock(REAL);
+});
+
+await test('Auto-lock: the background timer locks an idle vault', async () => {
+  await page.evaluate(async () => {
+    const { unlocked } = await chrome.storage.session.get('unlocked');
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 6 * 60_000 } });
+  });
+  await page.waitForFunction(async () => !(await chrome.storage.session.get('unlocked')).unlocked, null, { timeout: 75_000, polling: 2000 });
+  await open();
+  await waitText('Tuckmark is locked');
+  await unlock(REAL);
+});
+
+await test('Auto-lock "When Chrome closes" never times out', async () => {
+  await app((a) => a.go('settings'));
+  await page.locator('#auto-lock').selectOption('0');
+  await page.evaluate(async () => {
+    const { unlocked } = await chrome.storage.session.get('unlocked');
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 600 * 60_000 } });
+  });
+  await open();
+  await page.waitForSelector('.tabs');
+  await waitText('Locks when Chrome closes');
+  await app((a) => a.go('settings'));
+  await page.locator('#auto-lock').selectOption('5');
+});
+
+await test('Change passphrase: wrong current passphrase is refused', async () => {
+  await app((a) => a.go('changePassphrase'));
+  await passwords().nth(0).fill('not it at all');
+  await passwords().nth(1).fill(NEXT);
+  await passwords().nth(2).fill(NEXT);
+  await button('Change passphrase').click();
+  await waitText("current passphrase isn't right");
+});
+
+await test('Change passphrase: old stops working, new works', async () => {
+  await passwords().nth(0).fill(REAL);
+  await button('Change passphrase').click();
+  await page.waitForSelector('.section', { timeout: 15000 });
+  await lock();
+  await unlock(REAL);
+  await waitText("isn't right");
+  await unlock(NEXT);
+  await page.waitForSelector('.tabs');
+});
+
+await test('Recovery code unlocks and sets a new passphrase', async () => {
+  await lock();
+  await button('Use recovery code').click();
+  await page.getByLabel('Recovery code').fill('AAAAA-AAAAA-AAAAA-AAAAA');
+  await button('Continue').click();
+  await waitText("doesn't match");
+  await page.getByLabel('Recovery code').fill(recoveryCode.toLowerCase().replace(/-/g, ' '));
+  await button('Continue').click();
+  await waitText('Choose a new passphrase', 15000);
+  await passwords().nth(0).fill(REAL);
+  await passwords().nth(1).fill(REAL);
+  await button('Save and unlock').click();
+  await page.waitForSelector('.tabs', { timeout: 15000 });
+  assert.equal((await data()).bookmarks.length, 3);
+});
+
+await test('New recovery code needs two clicks and replaces the old one', async () => {
+  await app((a) => a.go('settings'));
+  await page.getByRole('button', { name: /Get a new recovery code/ }).click();
+  await waitText('Click again to replace');
+  await page.getByRole('button', { name: /Get a new recovery code/ }).click();
+  await page.waitForSelector('.code');
+  const fresh = await page.locator('.code').innerText();
+  assert.notEqual(fresh, recoveryCode);
+  await page.locator('#saved').check();
+  await button('Done').click();
+  await lock();
+  await button('Use recovery code').click();
+  await page.getByLabel('Recovery code').fill(recoveryCode);
+  await button('Continue').click();
+  await waitText("doesn't match");
+  recoveryCode = fresh;
+  await page.getByLabel('Recovery code').fill(fresh);
+  await button('Continue').click();
+  await waitText('Choose a new passphrase', 15000);
+  await passwords().nth(0).fill(REAL);
+  await passwords().nth(1).fill(REAL);
+  await button('Save and unlock').click();
+  await page.waitForSelector('.tabs', { timeout: 15000 });
+});
+
+await test('Decoy: wrong real passphrase is refused', async () => {
+  await app((a) => a.go('decoy'));
+  await passwords().nth(0).fill('not my passphrase');
+  await passwords().nth(1).fill(DECOY);
+  await passwords().nth(2).fill(DECOY);
+  await button('Turn on decoy').click();
+  await waitText("current passphrase isn't right");
+});
+
+await test('Decoy: a passphrase too close to the real one is refused', async () => {
+  await passwords().nth(0).fill(REAL);
+  await passwords().nth(1).fill(REAL + '!');
+  await passwords().nth(2).fill(REAL + '!');
+  await button('Turn on decoy').click();
+  await waitText('clearly different');
+});
+
+await test('Decoy: turns on', async () => {
+  await passwords().nth(1).fill(DECOY);
+  await passwords().nth(2).fill(DECOY);
+  await button('Turn on decoy').click();
+  await waitText('Decoy is on', 15000);
+});
+
+await test('Decoy passphrase opens the decoy vault with no private mark', async () => {
+  await lock();
+  await unlock(DECOY);
+  await page.waitForSelector('.tabs');
+  const d = await data();
+  assert.equal(d.kind, 'decoy');
+  assert.ok(d.bookmarks.some((b) => b.title.includes('dal')));
+  assert.equal(await page.locator('.logo .mark').count(), 0);
+  await app((a) => a.go('settings'));
+  assert.ok((await text()).includes('Off'));
+});
+
+await test('Wrong passphrase still shows an error with the decoy on', async () => {
+  await lock();
+  await unlock('maple river window');
+  await waitText("isn't right");
+});
+
+await test('Real passphrase opens the real vault with the private mark', async () => {
+  await unlock(REAL);
+  await page.waitForSelector('.tabs');
+  assert.equal((await data()).kind, 'real');
+  assert.equal(await page.locator('.logo .mark').count(), 1);
+});
+
+await test('Both vault slots stay the same size', async () => {
+  const { record } = await store();
+  const size = (s) => s.box.data.length;
+  assert.equal(size(record.slots[0]), size(record.slots[1]));
+});
+
+await test('Decoy contents can be edited from the real vault', async () => {
+  await app((a) => a.go('decoy'));
+  await button('Edit decoy bookmarks and notes').click();
+  await page.waitForSelector('.tabs');
+  assert.equal((await data()).kind, 'decoy');
+  await save('Cricket scores', 'https://www.espncricinfo.com', 'Travel');
+  await lock();
+  await unlock(DECOY);
+  await page.waitForSelector('.tabs');
+  assert.ok((await data()).bookmarks.some((b) => b.title === 'Cricket scores'));
+});
+
+await test('Recovery code still opens the real vault, not the decoy', async () => {
+  await lock();
+  await button('Use recovery code').click();
+  await page.getByLabel('Recovery code').fill(recoveryCode);
+  await button('Continue').click();
+  await waitText('Choose a new passphrase', 15000);
+  await passwords().nth(0).fill(REAL);
+  await passwords().nth(1).fill(REAL);
+  await button('Save and unlock').click();
+  await page.waitForSelector('.tabs', { timeout: 15000 });
+  assert.equal((await data()).kind, 'real');
+});
+
+await test('Private mark can be turned off', async () => {
+  await app((a) => a.go('settings'));
+  await page.getByRole('radio', { name: 'No mark' }).click();
+  await app((a) => a.go('library'));
+  assert.equal(await page.locator('.logo .mark').count(), 0);
+  await app((a) => a.go('settings'));
+  await page.getByRole('radio', { name: 'amber' }).click();
+});
+
+await test('Decoy can be turned off', async () => {
+  await app((a) => a.go('decoy'));
+  await button('Turn off decoy').click();
+  await button('Click again to turn off').click();
+  await page.waitForSelector('.section');
+  await lock();
+  await unlock(DECOY);
+  await waitText("isn't right");
+  await unlock(REAL);
+  await page.waitForSelector('.tabs');
+});
+
+await test('Chrome sync holds an encrypted copy, and can be turned off and on', async () => {
+  assert.ok((await store('sync')).vault_meta);
+  await app((a) => a.go('settings'));
+  await page.getByRole('switch', { name: 'Sync with Chrome' }).click();
+  await settle();
+  assert.equal(Object.keys(await store('sync')).filter((k) => k.startsWith('vault_')).length, 0);
+  await page.getByRole('switch', { name: 'Sync with Chrome' }).click();
+  await settle();
+  assert.ok((await store('sync')).vault_meta);
+});
+
+await test('A synced vault opens on a fresh install', async () => {
+  const synced = await store('sync');
+  await page.evaluate(async () => {
+    await chrome.storage.local.clear();
+    await chrome.storage.session.clear();
+  });
+  await page.evaluate((s) => chrome.storage.sync.set(s), synced);
+  await open();
+  await waitText('Tuckmark is locked');
+  await unlock(REAL);
+  await page.waitForSelector('.tabs');
+  assert.equal((await data()).bookmarks.length, 3);
+});
+
+let backupPath;
+
+await test('Export an encrypted backup', async () => {
+  await app((a) => a.go('settings'));
+  const [download] = await Promise.all([page.waitForEvent('download'), button('Export backup').click()]);
+  assert.match(download.suggestedFilename(), /^tuckmark-backup-\d{4}-\d{2}-\d{2}\.vault$/);
+  backupPath = join(tmpdir(), 'tuckmark-test.vault');
+  await download.saveAs(backupPath);
+  const content = readFileSync(backupPath, 'utf8');
+  assert.ok(content.includes('tuckmark-backup'));
+  assert.ok(!content.includes('notion.so'));
+});
+
+await test('Delete vault needs two clicks and wipes everything', async () => {
+  await button('Delete vault').click();
+  await button('Click again to delete everything').click();
+  await waitText('Create your vault');
+  assert.equal((await store()).record, undefined);
+  assert.equal(Object.keys(await store('sync')).length, 0);
+});
+
+await test('Restore rejects a wrong passphrase and a wrong file', async () => {
+  await passwords().nth(0).fill(NEXT);
+  await passwords().nth(1).fill(NEXT);
+  await button('Continue').click();
+  await page.waitForSelector('.code', { timeout: 15000 });
+  await page.locator('#saved').check();
+  await button('Open my vault').click();
+  await page.waitForSelector('.tabs');
+  await save('New device page', 'https://example.org/new', 'Work');
+
+  await open('restore');
+  await page.locator('input[type=file]').setInputFiles(backupPath);
+  await passwords().first().fill('wrong passphrase');
+  await button('Restore').click();
+  await waitText("doesn't open this backup", 15000);
+
+  const junk = join(tmpdir(), 'not-a-backup.vault');
+  writeFileSync(junk, '{"hello":"world"}');
+  await page.locator('input[type=file]').setInputFiles(junk);
+  await button('Restore').click();
+  await waitText("isn't a Tuckmark backup");
+});
+
+await test('Restore with Merge keeps current items and adds the backup', async () => {
+  await page.locator('input[type=file]').setInputFiles(backupPath);
+  await passwords().first().fill(REAL);
+  await button('Restore').click();
+  await page.waitForSelector('.tabs', { timeout: 15000 });
+  const titles = (await data()).bookmarks.map((b) => b.title).sort();
+  assert.deepEqual(titles, ['New device page', 'Quarterly roadmap', 'Sourdough guide', 'Team wiki']);
+});
+
+await test('Restore with Replace swaps in the backup', async () => {
+  await open('restore');
+  await page.locator('input[type=file]').setInputFiles(backupPath);
+  await passwords().first().fill(REAL);
+  await page.getByRole('radio', { name: /Replace my vault/ }).click();
+  await button('Restore').click();
+  await page.waitForSelector('.tabs', { timeout: 15000 });
+  assert.equal((await data()).bookmarks.length, 3);
+  assert.ok(!(await data()).bookmarks.some((b) => b.title === 'New device page'));
+});
+
+await test('Right-click "Save to Tuckmark" opens the save screen', async () => {
+  await page.evaluate(() => chrome.storage.session.set({ pendingSave: { url: 'https://example.net/article', title: 'An article' } }));
+  await open();
+  await waitText('Save page');
+  assert.equal(await page.getByLabel('Name').inputValue(), 'An article');
+  assert.equal(await page.getByLabel('Address').inputValue(), 'https://example.net/article');
+  assert.equal((await store('session')).pendingSave, undefined);
+});
+
+await test('Right-click save while locked asks for the passphrase first', async () => {
+  await lock();
+  await page.evaluate(() => chrome.storage.session.set({ pendingSave: { url: 'https://example.net/two', title: 'Second article' } }));
+  await open();
+  await waitText('Tuckmark is locked');
+  await unlock(NEXT);
+  await waitText('Save page');
+  assert.equal(await page.getByLabel('Name').inputValue(), 'Second article');
+});
+
+await test('Right-click menu item is registered', async () => {
+  const listeners = await worker.evaluate(() => chrome.contextMenus.onClicked.hasListeners());
+  assert.ok(listeners);
+});
+
+await test('Incognito mode opens links in an incognito window', async () => {
+  await open();
+  await page.evaluate(() => {
+    window.calls = [];
+    chrome.extension.isAllowedIncognitoAccess = async () => true;
+    chrome.windows.getAll = async () => [{ id: 1, incognito: false }];
+    chrome.windows.create = async (o) => (window.calls.push(['window', o]), { id: 99 });
+    chrome.tabs.create = async (o) => (window.calls.push(['tab', o]), {});
+  });
+  await page.getByRole('radio', { name: 'Incognito' }).click();
+  await page.locator('.row-main', { hasText: 'Team wiki' }).click();
+  await settle();
+  const calls = await page.evaluate(() => window.calls);
+  assert.deepEqual(calls, [['window', { url: 'https://www.notion.so/team', incognito: true }]]);
+});
+
+await test('Incognito mode reuses an incognito window that is already open', async () => {
+  await page.evaluate(() => {
+    window.calls = [];
+    chrome.windows.getAll = async () => [{ id: 1, incognito: false }, { id: 7, incognito: true }];
+    chrome.windows.update = async (wid, o) => (window.calls.push(['focus', wid]), {});
+  });
+  await page.locator('.row-main', { hasText: 'Quarterly roadmap' }).click();
+  await settle();
+  const calls = await page.evaluate(() => window.calls);
+  assert.deepEqual(calls, [['tab', { url: 'https://docs.google.com/document/d/roadmap', windowId: 7 }], ['focus', 7]]);
+});
+
+await test('Inside an incognito window: switch locked, link stays there, visit not counted', async () => {
+  const before = (await data()).bookmarks.find((b) => b.title === 'Quarterly roadmap').visits || 0;
+  await app((a) => { a.win = { incognito: true, id: 7 }; a.mode = 'incognito'; a.go('library'); });
+  await waitText('Incognito window');
+  assert.ok(await page.getByRole('radio', { name: 'Normal' }).isDisabled());
+  await waitText("Visits here aren't recorded");
+  await page.evaluate(() => { window.calls = []; });
+  await page.locator('.row-main', { hasText: 'Quarterly roadmap' }).click();
+  await settle();
+  assert.deepEqual(await page.evaluate(() => window.calls), [['tab', { url: 'https://docs.google.com/document/d/roadmap', windowId: 7 }]]);
+  const after = (await data()).bookmarks.find((b) => b.title === 'Quarterly roadmap').visits || 0;
+  assert.equal(after, before);
+});
+
+await test('No page errors during the whole run', async () => {
+  assert.deepEqual(errors, []);
+});
+
+await context.close();
+
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length} passed, ${failed.length} failed\n`);
+process.exit(failed.length ? 1 : 0);

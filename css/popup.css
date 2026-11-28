@@ -91,6 +91,7 @@ h2 { font-size: 20px; font-weight: 600; }
 .body { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .body.padded { padding-top: 6px; }
 .scroll { overflow-y: auto; }
+.scroll > * { flex-shrink: 0; }
 .center { text-align: left; }
 .grow { flex: 1; }
 .clip { min-width: 0; }
@@ -216,7 +217,7 @@ small { font-size: 12px; }
   background: var(--surface); color: var(--text); font: inherit; font-weight: 500; cursor: pointer;
 }
 
-.error { color: var(--danger); font-size: 12px; min-height: 0; }
+.error { color: var(--danger); font-size: 12px; flex: none; }
 .error:empty { display: none; }
 
 .steps { display: flex; align-items: center; gap: 8px; }
@@ -269,7 +270,7 @@ small { font-size: 12px; }
 .option.tall.on { padding: 9px 11px; }
 .option.on .muted { color: var(--accent-text); }
 .option.dashed { border-style: dashed; color: var(--accent); font-weight: 500; }
-.count { margin-left: 6px; }
+.count { margin-left: 2px; }
 .radio-dot {
   width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
   display: flex; align-items: center; justify-content: center; color: transparent;

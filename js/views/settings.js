@@ -1,6 +1,6 @@
 import * as vault from '../vault.js';
 import * as session from '../session.js';
-import { h, icon, header, field, passwordInput, segmented, toggleSwitch, download, applyTheme } from '../ui.js';
+import { h, icon, header, field, passwordInput, segmented, toggleSwitch, download, applyTheme, showError } from '../ui.js';
 import { similar } from '../crypto.js';
 import { LINKS } from '../config.js';
 import { MARKS } from './library.js';
@@ -230,8 +230,8 @@ export function decoy(app) {
   async function onSubmit(e) {
     e.preventDefault();
     const a = first.input.value;
-    if (a.length < 8) return (error.textContent = 'Use at least 8 characters.');
-    if (a !== second.input.value) return (error.textContent = "The decoy passphrases don't match.");
+    if (a.length < 8) return showError(error, 'Use at least 8 characters.');
+    if (a !== second.input.value) return showError(error, "The decoy passphrases don't match.");
     submit.disabled = true;
     submit.textContent = 'Setting up…';
     const result = await vault.enableDecoy(app.ctx, app.data, current.input.value, a);
@@ -242,7 +242,7 @@ export function decoy(app) {
       similar: 'Pick a decoy passphrase that’s clearly different from your real one.',
       unavailable: "Couldn't turn on the decoy. Try again later."
     };
-    if (result !== 'ok') return (error.textContent = messages[result]);
+    if (result !== 'ok') return showError(error, messages[result]);
     app.toast('Decoy is on');
     app.go('decoy');
   }
@@ -318,14 +318,14 @@ export function restore(app) {
   async function onSubmit(e) {
     e.preventDefault();
     const picked = file.files[0];
-    if (!picked) return (error.textContent = 'Choose a .vault backup file.');
+    if (!picked) return showError(error, 'Choose a .vault backup file.');
     submit.disabled = true;
     submit.textContent = 'Decrypting…';
     const result = await vault.readBackup(await picked.text(), pass.input.value);
     submit.disabled = false;
     submit.textContent = 'Restore';
-    if (result.error === 'file') return (error.textContent = "That file isn't a Tuckmark backup.");
-    if (result.error) return (error.textContent = "That passphrase doesn't open this backup.");
+    if (result.error === 'file') return showError(error, "That file isn't a Tuckmark backup.");
+    if (result.error) return showError(error, "That passphrase doesn't open this backup.");
 
     const incoming = result.data;
     if (mode.value === 'merge') {

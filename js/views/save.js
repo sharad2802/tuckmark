@@ -1,4 +1,4 @@
-import { h, icon, header, field } from '../ui.js';
+import { h, icon, header, field, showError } from '../ui.js';
 import { uid } from '../defaults.js';
 
 export function addFolder(app, name) {
@@ -38,7 +38,7 @@ export function save(app) {
         onClick: () => { state.picked = f.id; state.creating = false; draw(); }
       },
         icon('folder', 17),
-        h('span', { class: 'grow' }, f.name, h('span', { class: 'muted count' }, count(f.id))),
+        h('span', { class: 'grow' }, f.name, ' ', h('span', { class: 'muted count' }, count(f.id))),
         f.id === prefs.lastFolderId && !editing && h('small', { class: 'muted' }, 'Last used'),
         h('span', { class: 'radio-dot' }, icon('check', 12))
       );
@@ -77,13 +77,13 @@ export function save(app) {
       link = new URL(url.value.trim());
       if (!/^https?:$/.test(link.protocol)) throw new Error();
     } catch {
-      error.textContent = 'Enter a full web address starting with https://';
+      showError(error, 'Enter a full web address starting with https://');
       return;
     }
     let folderId = state.picked;
     if (state.creating) {
       if (!state.newName.trim()) {
-        error.textContent = 'Give the new folder a name.';
+        showError(error, 'Give the new folder a name.');
         return;
       }
       folderId = addFolder(app, state.newName).id;

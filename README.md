@@ -123,25 +123,17 @@ Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected 
 
 ## Tests
 
-The vault and encryption code is covered by automated tests that run in Node with a mocked `chrome.storage`. No browser is needed.
+There are two test suites, and both pass on every change.
 
 ```sh
-npm test
+npm install          # once, for the browser tests
+npm test             # vault and encryption logic, runs in Node in a few seconds
+npm run test:e2e     # 67 end-to-end tests that drive the real extension in Chrome
 ```
 
-| Test | What it checks |
-| --- | --- |
-| Create, unlock, wrong passphrase | A new vault opens with its passphrase and stays shut with a near-miss |
-| Stored record holds no plaintext | Titles, addresses and the passphrase never appear in local or synced storage |
-| Both slots stay the same size | The real and second slot are always padded to the same size, even with 200 bookmarks |
-| Recovery code | A code typed in lower case with spaces still works, and a wrong code fails |
-| Decoy passphrase | The decoy opens the decoy, the real passphrase still opens the real vault, both stay the same size, and turning the decoy off removes it |
-| Recovery ignores the decoy | The recovery code always opens the real vault |
-| Change passphrase | Needs the current passphrase, and the old one stops working afterwards |
-| Backup round trip and merge | Backups are encrypted, need the right passphrase, reject other files, and merge without duplicates |
-| Sync restore | A vault synced from another computer opens on a fresh install |
-| Lockout | Five wrong tries start a wait |
-| Helpers | Recovery-code clean-up, passphrase strength, and the "too similar" check |
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup, recovery codes (copy, download, print, Gmail, Keep), saving and editing bookmarks, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), and right-click saving. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+
+The Node suite tests the vault code directly with a mocked `chrome.storage`:
 
 ### Manual checks
 
