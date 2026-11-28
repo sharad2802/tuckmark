@@ -1,63 +1,188 @@
-# Tuckmark – secure, private bookmarks and notes
+<p align="center">
+  <img src="icons/128.png" width="96" height="96" alt="Tuckmark icon">
+</p>
 
-Tuckmark is a Chrome extension that keeps bookmarks and notes encrypted behind a passphrase. Open links in a normal tab or an incognito window, sort everything into folders, and back it all up as one encrypted file.
+<h1 align="center">Tuckmark</h1>
 
-No accounts, no servers, no tracking. Everything is encrypted on your device before it is stored.
+<p align="center">
+  <b>Secure, private bookmarks and notes for Chrome.</b><br>
+  Tuck links and notes away behind a passphrase. Open them in a normal tab or incognito, sort them into folders, and back everything up as one encrypted file.
+</p>
+
+<p align="center">
+  <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-0F6E56">
+  <img alt="AES-256-GCM" src="https://img.shields.io/badge/encryption-AES--256--GCM-0F6E56">
+  <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-534AB7">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-534AB7">
+</p>
+
+<p align="center">
+  <img src="docs/hero.png" alt="Tuckmark library in day mode, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
+</p>
+
+---
+
+## Why Tuckmark
+
+Chrome's bookmarks are visible to anyone who opens your browser. Most "private bookmark" extensions lock them behind a 4-digit PIN, store them in plain text, or export backups anyone can read.
+
+Tuckmark encrypts everything on your device with a real passphrase. There are no accounts, no servers and no analytics. The code is short, readable and open, so you can check every line.
 
 ## Features
 
-- **Passphrase lock** with AES-256-GCM encryption and a 20-character recovery code
-- **Bookmarks in folders.** Saving a page asks which folder to use, or lets you create a new one
-- **Encrypted notes**, grouped by the same folders
-- **Normal / Incognito switch.** Inside an incognito window, links stay in that window and visits aren't recorded
-- **Decoy passphrase** (optional). A second passphrase opens a separate, harmless vault
-- **Private mark.** A coloured dot that only your real vault shows
-- **Chrome sync** of the encrypted vault, plus encrypted `.vault` backups you can restore
-- **Auto-lock** after a period of inactivity, and locking when Chrome closes
-- **Day and night mode**, following your system or set by hand
-- Right-click any page and choose **Save to Tuckmark**. Open the popup with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd>
+| Feature | What it does |
+| --- | --- |
+| **Passphrase lock** | AES-256-GCM encryption. Your passphrase is stretched with PBKDF2 (600,000 rounds) and never stored |
+| **Recovery code** | A 20-character code that gets you back in if you forget your passphrase. Copy, download, print, or send it to Gmail or Google Keep |
+| **Folders** | Saving a page asks which folder to use, remembers the last one, and lets you make a new folder on the spot |
+| **Normal / Incognito switch** | Choose where links open. Inside an incognito window, links stay there and visits aren't recorded |
+| **Encrypted notes** | Write notes with checklists and links, grouped by the same folders as your bookmarks |
+| **Decoy passphrase** | Optional. A second passphrase opens a separate, harmless vault, for when someone makes you unlock |
+| **Private mark** | A coloured dot that only your real vault shows, so you always know which one you're in |
+| **Sync and backup** | Encrypted sync through your Google account, and encrypted `.vault` backup files you can restore or merge |
+| **Auto-lock** | Locks after 5, 15, 30 or 60 minutes of inactivity, and always when Chrome closes |
+| **Day and night** | Follows your system theme, or pick Light or Dark yourself |
+| **Quick access** | Right-click any page and choose **Save to Tuckmark**, or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> (<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> on Mac) |
 
-## Install (developer mode)
+## Screenshots
 
-1. Download or clone this repository.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose this folder.
-4. To use incognito, open the extension's **Details** and turn on **Allow in Incognito**.
+**Getting started:** create a passphrase, save your recovery code, unlock.
 
-Requires Chrome 127 or later.
+<img src="docs/get-started.png" alt="Create passphrase screen with strength meter, recovery code screen with save options, and the lock screen">
 
-## How it works
+**Saving and opening:** pick a folder or make a new one, then open links normally or in incognito.
 
-See [SECURITY.md](SECURITY.md) for the full design. In short:
+<img src="docs/save-and-open.png" alt="Save page screen with folder list, new folder being created, and the library with the Incognito switch on">
 
-- A random 256-bit master key encrypts the vault. Your passphrase never encrypts data directly. It unlocks the master key through PBKDF2-SHA256 with 600,000 iterations.
-- The recovery code unlocks the same master key through its own key slot.
-- Storage always holds two equal-sized slots. Without a decoy, the second slot is random data, so the stored vault never shows whether a decoy exists.
+**Notes and settings**
 
-## Development
+<img src="docs/notes-and-settings.png" alt="Notes grouped by folder, the note editor, and the settings screen">
 
-There is no build step. The extension is plain JavaScript modules.
+**Night mode**
+
+<img src="docs/night-mode.png" alt="Library, notes, save page and lock screen in night mode">
+
+## Install
+
+Tuckmark isn't on the Chrome Web Store yet. To install it from this repository:
+
+1. Click **Code → Download ZIP** above and unzip it, or run `git clone https://github.com/sharad2802/tuckmark.git`.
+2. Open `chrome://extensions` in Chrome.
+3. Turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the `tuckmark` folder.
+5. Pin Tuckmark from the puzzle-piece menu so the icon stays in your toolbar.
+6. To open links in incognito, click **Details** on Tuckmark's card and turn on **Allow in Incognito**.
+
+Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium browsers.
+
+## How to use it
+
+### First run
+1. Click the Tuckmark icon.
+2. Choose a passphrase. Four random words, like `maple river window ninety`, are easy to remember and hard to guess.
+3. Save your recovery code: copy it, download it, print it, or keep it in a password manager. Tick the box and open your vault.
+
+### Save a page
+- Click the icon and press **Save** on the current page, or right-click anywhere on a page and choose **Save to Tuckmark**.
+- Pick a folder. The folder you used last is already selected. Tap **New folder** to make one as you save.
+
+### Open a link
+- Set the switch at the top to **Normal** or **Incognito**, then click any bookmark.
+- In an incognito window the switch is locked to Incognito, and links open right there.
+- Use the **⋯** button on a bookmark to rename it, move it to another folder, or delete it.
+
+### Notes
+- Open the **Notes** tab and press **New note**. Notes save automatically as you type.
+- Choose the folder from the menu at the top. Use the toolbar for bold, italic, checklists and links.
+
+### Lock, back up and restore
+- Press the lock icon to lock straight away, or let auto-lock do it.
+- **Settings → Export backup** downloads an encrypted `.vault` file.
+- **Settings → Restore** opens a tab where you pick a `.vault` file, enter the passphrase it was made with, and choose **Merge** or **Replace**.
+
+### Decoy passphrase (optional)
+1. **Settings → Decoy passphrase**. Enter your real passphrase, then a different decoy passphrase twice.
+2. From now on the decoy passphrase opens a separate vault with harmless recipes and travel links. Any other wrong passphrase still shows an error, so a typo never lands you in the decoy.
+3. To change what the decoy shows, open **Edit decoy bookmarks and notes** from the same screen.
+4. Turn on a **private mark** in Settings. Your real vault shows a small coloured dot on the lock icon, and the decoy doesn't.
+
+<img src="docs/decoy.png" width="560" alt="Decoy passphrase setup screen next to the settings screen">
+
+### Forgot your passphrase?
+On the lock screen, choose **Use recovery code**, enter the code, and set a new passphrase. Without the passphrase or the recovery code, nobody can open the vault, including you. There's no back door.
+
+## How it keeps your data safe
+
+- A random 256-bit key encrypts the whole vault. Your passphrase only unlocks that key, so changing your passphrase doesn't re-encrypt everything.
+- Data is padded to fixed sizes before encryption, so the stored size gives little away about how much you've saved.
+- Storage always holds two vault slots of equal size. Without a decoy, the second one is random data, so nobody can tell from the stored data whether a decoy exists.
+- While unlocked, the key lives only in Chrome's memory-only session storage, which is cleared when Chrome closes.
+- The extension asks for four permissions: `storage`, `contextMenus`, `activeTab` and `alarms`. It never reads your browsing history or your Chrome bookmarks.
+
+Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected is in [PRIVACY.md](PRIVACY.md).
+
+## Tests
+
+The vault and encryption code is covered by automated tests that run in Node with a mocked `chrome.storage`. No browser is needed.
 
 ```sh
-npm test   # runs the vault and crypto tests with Node's built-in test runner
+npm test
 ```
 
+| Test | What it checks |
+| --- | --- |
+| Create, unlock, wrong passphrase | A new vault opens with its passphrase and stays shut with a near-miss |
+| Stored record holds no plaintext | Titles, addresses and the passphrase never appear in local or synced storage |
+| Both slots stay the same size | The real and second slot are always padded to the same size, even with 200 bookmarks |
+| Recovery code | A code typed in lower case with spaces still works, and a wrong code fails |
+| Decoy passphrase | The decoy opens the decoy, the real passphrase still opens the real vault, both stay the same size, and turning the decoy off removes it |
+| Recovery ignores the decoy | The recovery code always opens the real vault |
+| Change passphrase | Needs the current passphrase, and the old one stops working afterwards |
+| Backup round trip and merge | Backups are encrypted, need the right passphrase, reject other files, and merge without duplicates |
+| Sync restore | A vault synced from another computer opens on a fresh install |
+| Lockout | Five wrong tries start a wait |
+| Helpers | Recovery-code clean-up, passphrase strength, and the "too similar" check |
+
+### Manual checks
+
+Use these after loading the extension unpacked:
+
+| # | Try this | You should see |
+| --- | --- | --- |
+| 1 | Create a vault with `1234` | "Use at least 10 characters" and no vault created |
+| 2 | Continue past the recovery code without ticking the box | "Save the code first, then tick the box" |
+| 3 | Save a page into a new folder called `Recipes` | The bookmark appears under a new **Recipes** chip |
+| 4 | Switch to **Incognito** and click a bookmark | It opens in an incognito window, if **Allow in Incognito** is on |
+| 5 | Open the popup inside an incognito window | The switch is locked to Incognito and the footer says visits aren't recorded |
+| 6 | Enter a wrong passphrase five times | A 5-minute countdown, with the field disabled |
+| 7 | Set up a decoy, lock, and unlock with the decoy passphrase | Recipes and travel bookmarks, with no private mark |
+| 8 | Export a backup, delete the vault, create a new one, then restore with **Merge** | Your bookmarks and notes come back |
+| 9 | Set the theme to **Dark** | Every screen switches to night colours |
+| 10 | Set auto-lock to 5 minutes and wait | The vault locks and asks for the passphrase again |
+
+## Project layout
+
 ```
-manifest.json      Manifest V3
-background.js      Context menu, auto-lock alarm
-popup.html         The whole UI (also opens in a tab for restoring backups)
-js/crypto.js       Key derivation, wrapping, padded encryption, recovery codes
-js/vault.js        Storage, slots, decoy, backups, sync, lockout
-js/session.js      Unlocked key held in chrome.storage.session
-js/views/          Screens
+manifest.json      Manifest V3 configuration
+background.js      Right-click menu and auto-lock timer
+popup.html         The whole interface (also opens in a tab for restoring backups)
+print.html         Printable recovery code page
+js/crypto.js       Key derivation, key wrapping, padded encryption, recovery codes
+js/vault.js        Storage, vault slots, decoy, backups, sync, lockout
+js/session.js      Holds the unlocked key in memory-only session storage
+js/views/          One file per group of screens
 css/popup.css      Day and night themes
 tests/             Node tests with a mocked chrome.storage
 ```
 
+There's no build step and no dependencies. Everything is plain JavaScript modules, so you can edit a file and reload the extension.
+
 ## Support
 
-The project is free and open source. If it's useful to you, you can support it from the extension's Settings page.
+Tuckmark is free and open source, with no ads and no tracking. If it's useful to you, star the repo or support it from the extension's **Settings** page.
 
-## License
+Found a bug or have an idea? [Open an issue](https://github.com/sharad2802/tuckmark/issues).
 
-MIT
+## Licence
+
+[MIT](LICENSE) © 2026 Sharad
