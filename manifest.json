@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Tuckmark – Secure, Private Bookmarks & Notes",
+  "short_name": "Tuckmark",
+  "version": "1.0.0",
+  "description": "Encrypted bookmarks and notes behind a passphrase. Open links in normal or incognito, sync and back up safely.",
+  "minimum_chrome_version": "127",
+  "incognito": "spanning",
+  "permissions": ["storage", "contextMenus", "activeTab", "alarms"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tuckmark",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "description": "Open Tuckmark"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

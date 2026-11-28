@@ -1,0 +1,19 @@
+# Privacy policy
+
+Tuckmark doesn't collect, send or sell any data.
+
+- Bookmarks, notes and folder names are encrypted on your device before they are stored.
+- If you turn on Chrome sync in Tuckmark's settings, the encrypted vault is stored in your Google account through Chrome's own sync. Nobody, including the developer, can read it without your passphrase.
+- Tuckmark has no server, no analytics and no third-party code.
+- Opening a support link (Buy Me a Coffee, GitHub) takes you to that website, which has its own privacy policy.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `storage` | Keep the encrypted vault and your settings |
+| `contextMenus` | The "Save to Tuckmark" right-click item |
+| `activeTab` | Read the current page's title and address when you save it |
+| `alarms` | Lock the vault after you've been away |
+
+Contact: open an issue on the project's GitHub page.

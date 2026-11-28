@@ -1,0 +1,168 @@
+import * as vault from './vault.js';
+import * as session from './session.js';
+import { h, applyTheme } from './ui.js';
+import views from './views/index.js';
+
+const root = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+
+export const app = {
+  view: 'loading',
+  params: {},
+  ctx: null,
+  data: null,
+  settings: null,
+  win: { incognito: false, id: undefined },
+  tab: null,
+  pending: null,
+  mode: 'normal',
+  inTab: params.has('tab'),
+
+  go(view, viewParams = {}) {
+    this.view = view;
+    this.params = viewParams;
+    render();
+  },
+
+  refresh() {
+    render();
+  },
+
+  async persist() {
+    await vault.save(this.ctx, this.data);
+    await session.touch();
+  },
+
+  async begin({ ctx, data }) {
+    await session.start(ctx);
+    await vault.resetTries();
+    this.enter(ctx, data);
+  },
+
+  enter(ctx, data) {
+    this.ctx = ctx;
+    this.data = data;
+    this.mode = this.win.incognito ? 'incognito' : data.prefs.rememberMode ? data.prefs.openMode : 'normal';
+    if (this.pending) {
+      const { url, title } = this.pending;
+      this.pending = null;
+      this.go('save', { url, title });
+    } else {
+      this.go(params.get('view') || 'library');
+    }
+  },
+
+  async lock() {
+    await session.end();
+    this.ctx = null;
+    this.data = null;
+    this.go('unlock');
+  },
+
+  async setMode(mode) {
+    this.mode = mode;
+    if (this.data.prefs.rememberMode && !this.win.incognito) {
+      this.data.prefs.openMode = mode;
+      await this.persist();
+    }
+    render();
+  },
+
+  async open(bookmark) {
+    const incognito = this.win.incognito || this.mode === 'incognito';
+    if (!incognito) {
+      bookmark.visits = (bookmark.visits || 0) + 1;
+      bookmark.lastVisited = Date.now();
+      await this.persist();
+    }
+    if (this.win.incognito) {
+      await chrome.tabs.create({ url: bookmark.url, windowId: this.win.id });
+    } else if (this.mode === 'incognito') {
+      if (!(await chrome.extension.isAllowedIncognitoAccess())) {
+        this.toast('Turn on "Allow in Incognito" for this extension in chrome://extensions');
+        return;
+      }
+      const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
+      const existing = windows.find((w) => w.incognito);
+      if (existing) {
+        await chrome.tabs.create({ url: bookmark.url, windowId: existing.id });
+        await chrome.windows.update(existing.id, { focused: true });
+      } else {
+        await chrome.windows.create({ url: bookmark.url, incognito: true });
+      }
+    } else {
+      await chrome.tabs.create({ url: bookmark.url });
+    }
+    if (!this.inTab) window.close();
+  },
+
+  openInTab(view) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(`popup.html?tab&view=${view}`) });
+    if (!this.inTab) window.close();
+  },
+
+  toast(message) {
+    document.querySelector('.toast')?.remove();
+    const el = h('div', { class: 'toast', role: 'status' }, message);
+    document.body.append(el);
+    setTimeout(() => el.remove(), 2400);
+  },
+
+  async lockDeadline() {
+    const minutes = this.settings.autoLock;
+    if (!minutes) return null;
+    return (await session.lastActivity()) + minutes * 60_000;
+  }
+};
+
+function render() {
+  const view = views[app.view];
+  root.replaceChildren(view ? view(app) : h('div'));
+  root.querySelector('[autofocus]')?.focus();
+}
+
+async function currentTab() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab && /^https?:/.test(tab.url || '') ? { url: tab.url, title: tab.title || tab.url } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function takePending() {
+  const { pendingSave } = await chrome.storage.session.get('pendingSave');
+  if (!pendingSave) return null;
+  await chrome.storage.session.remove('pendingSave');
+  chrome.action.setBadgeText({ text: '' });
+  return pendingSave;
+}
+
+async function start() {
+  if (app.inTab) document.body.classList.add('in-tab');
+  app.settings = await vault.getSettings();
+  applyTheme(app.settings.theme);
+
+  const win = await chrome.windows.getCurrent();
+  app.win = { incognito: win.incognito, id: win.id };
+  [app.tab, app.pending] = await Promise.all([currentTab(), takePending()]);
+
+  await vault.pullSync();
+  if (!(await vault.getRecord())) return app.go('setup');
+
+  const ctx = await session.resume(app.settings.autoLock);
+  if (!ctx) return app.go('unlock');
+  try {
+    const data = await vault.load(ctx);
+    await session.touch();
+    app.enter(ctx, data);
+  } catch {
+    await session.end();
+    app.go('unlock');
+  }
+}
+
+document.addEventListener('pointerdown', () => app.ctx && session.touch());
+document.addEventListener('keydown', () => app.ctx && session.touch());
+
+start();

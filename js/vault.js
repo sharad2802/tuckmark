@@ -1,0 +1,314 @@
+import {
+  ITERATIONS, randomBytes, toB64, fromB64, deriveKek, randomKek, newMasterKey, wrapKey, unwrapKey,
+  exportKey, importKey, seal, open, boxSize, noiseBox, recoveryCode, normalizeRecoveryCode, similar
+} from './crypto.js';
+import { emptyVault, decoyVault } from './defaults.js';
+
+const local = chrome.storage.local;
+const sync = chrome.storage.sync;
+
+const MAX_TRIES = 5;
+const WAIT_MS = 5 * 60_000;
+const SYNC_CHUNK = 7000;
+const SYNC_LIMIT = 90_000;
+
+export const BACKUP_FORMAT = 'tuckmark-backup';
+
+export async function getRecord() {
+  return (await local.get('record')).record || null;
+}
+
+async function putRecord(record) {
+  record.updatedAt = Date.now();
+  await local.set({ record });
+  await pushSync(record);
+}
+
+export async function getSettings() {
+  const { settings } = await local.get('settings');
+  return { theme: 'system', autoLock: 5, sync: true, ...settings };
+}
+
+export async function setSettings(patch) {
+  const settings = { ...(await getSettings()), ...patch };
+  await local.set({ settings });
+  if ('sync' in patch) {
+    const record = await getRecord();
+    if (patch.sync && record) await pushSync(record);
+    if (!patch.sync) await clearSync();
+  }
+  return settings;
+}
+
+async function fillerSlot(size) {
+  const kek = await randomKek();
+  return { salt: toB64(randomBytes(16)), wrap: await wrapKey(await newMasterKey(), kek), box: noiseBox(size) };
+}
+
+async function passSlot(mk, passphrase, box) {
+  const salt = randomBytes(16);
+  return { salt: toB64(salt), wrap: await wrapKey(mk, await deriveKek(passphrase, salt)), box };
+}
+
+async function tryUnwrap(slot, secret, iterations) {
+  try {
+    return await unwrapKey(slot.wrap, await deriveKek(secret, fromB64(slot.salt), iterations));
+  } catch {
+    return null;
+  }
+}
+
+export async function create(passphrase) {
+  const mk = await newMasterKey();
+  const data = emptyVault('real');
+  const box = await seal(mk, data);
+  const index = randomBytes(1)[0] % 2;
+  const slots = [];
+  slots[index] = await passSlot(mk, passphrase, box);
+  slots[1 - index] = await fillerSlot(boxSize(box));
+
+  const code = recoveryCode();
+  const recSalt = randomBytes(16);
+  const recovery = { salt: toB64(recSalt), wrap: await wrapKey(mk, await deriveKek(code, recSalt)) };
+
+  await putRecord({ v: 1, iterations: ITERATIONS, slots, recovery });
+  await resetTries();
+  return { code, ctx: { mk, slot: index }, data };
+}
+
+export async function unlock(passphrase) {
+  const record = await getRecord();
+  const keys = await Promise.all(record.slots.map((s) => tryUnwrap(s, passphrase, record.iterations)));
+  const slot = keys.findIndex(Boolean);
+  if (slot < 0) return null;
+  const mk = keys[slot];
+  return { ctx: { mk, slot }, data: await open(mk, record.slots[slot].box) };
+}
+
+export async function unlockWithRecovery(code) {
+  const record = await getRecord();
+  const mk = await tryUnwrap(record.recovery, normalizeRecoveryCode(code), record.iterations);
+  if (!mk) return null;
+  for (const [slot, s] of record.slots.entries()) {
+    try {
+      const data = await open(mk, s.box);
+      return { ctx: { mk, slot }, data };
+    } catch {}
+  }
+  return null;
+}
+
+export async function load(ctx) {
+  const record = await getRecord();
+  return open(ctx.mk, record.slots[ctx.slot].box);
+}
+
+export async function save(ctx, data) {
+  const record = await getRecord();
+  const other = 1 - ctx.slot;
+  const otherSize = boxSize(record.slots[other].box);
+  let box = await seal(ctx.mk, data, otherSize);
+
+  if (data.kind === 'real') {
+    if (data.decoy) {
+      const decoyKey = await importKey(data.decoy);
+      const decoyData = await open(decoyKey, record.slots[other].box);
+      const decoyBox = await seal(decoyKey, decoyData, boxSize(box));
+      if (boxSize(decoyBox) > boxSize(box)) box = await seal(ctx.mk, data, boxSize(decoyBox));
+      record.slots[other].box = decoyBox;
+    } else {
+      record.slots[other].box = noiseBox(boxSize(box));
+    }
+  }
+
+  record.slots[ctx.slot].box = box;
+  await putRecord(record);
+}
+
+export async function verify(ctx, passphrase) {
+  const record = await getRecord();
+  return Boolean(await tryUnwrap(record.slots[ctx.slot], passphrase, record.iterations));
+}
+
+export async function changePassphrase(ctx, current, next) {
+  if (!(await verify(ctx, current))) return 'wrong';
+  const record = await getRecord();
+  const other = record.slots[1 - ctx.slot];
+  if (await tryUnwrap(other, next, record.iterations)) return 'taken';
+  record.slots[ctx.slot] = await passSlot(ctx.mk, next, record.slots[ctx.slot].box);
+  record.iterations = ITERATIONS;
+  await putRecord(record);
+  return 'ok';
+}
+
+export async function resetPassphrase(ctx, next) {
+  const record = await getRecord();
+  record.slots[ctx.slot] = await passSlot(ctx.mk, next, record.slots[ctx.slot].box);
+  await putRecord(record);
+  await resetTries();
+}
+
+export async function newRecoveryCode(ctx, data) {
+  const code = recoveryCode();
+  if (data.kind !== 'real') return code;
+  const record = await getRecord();
+  const salt = randomBytes(16);
+  record.recovery = { salt: toB64(salt), wrap: await wrapKey(ctx.mk, await deriveKek(code, salt)) };
+  await putRecord(record);
+  return code;
+}
+
+export async function enableDecoy(ctx, data, current, decoyPassphrase) {
+  if (data.kind !== 'real') return 'unavailable';
+  if (!(await verify(ctx, current))) return 'wrong';
+  if (similar(current, decoyPassphrase)) return 'similar';
+
+  const record = await getRecord();
+  const other = 1 - ctx.slot;
+  const decoyKey = await newMasterKey();
+  const decoyBox = await seal(decoyKey, decoyVault(), boxSize(record.slots[ctx.slot].box));
+  record.slots[other] = await passSlot(decoyKey, decoyPassphrase, decoyBox);
+  await local.set({ record });
+
+  data.decoy = await exportKey(decoyKey);
+  await save(ctx, data);
+  return 'ok';
+}
+
+export async function disableDecoy(ctx, data) {
+  const record = await getRecord();
+  const other = 1 - ctx.slot;
+  record.slots[other] = await fillerSlot(boxSize(record.slots[ctx.slot].box));
+  await local.set({ record });
+  delete data.decoy;
+  await save(ctx, data);
+}
+
+export async function loadDecoy(realCtx, data) {
+  const record = await getRecord();
+  const slot = 1 - realCtx.slot;
+  const mk = await importKey(data.decoy);
+  return { ctx: { mk, slot }, data: await open(mk, record.slots[slot].box) };
+}
+
+export async function exportBackup() {
+  const record = await getRecord();
+  return JSON.stringify({ format: BACKUP_FORMAT, ...record });
+}
+
+export async function readBackup(text, passphrase) {
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch {
+    return { error: 'file' };
+  }
+  if (backup.format !== BACKUP_FORMAT || !Array.isArray(backup.slots)) return { error: 'file' };
+  for (const s of backup.slots) {
+    const mk = await tryUnwrap(s, passphrase, backup.iterations);
+    if (mk) return { data: await open(mk, s.box) };
+  }
+  return { error: 'passphrase' };
+}
+
+export function merge(target, incoming) {
+  const byName = new Map(target.folders.map((f) => [f.name.toLowerCase(), f.id]));
+  const folderMap = new Map();
+  for (const f of incoming.folders) {
+    let id = byName.get(f.name.toLowerCase());
+    if (!id) {
+      id = f.id;
+      target.folders.push({ ...f });
+      byName.set(f.name.toLowerCase(), id);
+    }
+    folderMap.set(f.id, id);
+  }
+  const urls = new Set(target.bookmarks.map((b) => b.url));
+  for (const b of incoming.bookmarks) {
+    if (!urls.has(b.url)) target.bookmarks.push({ ...b, folderId: folderMap.get(b.folderId) || b.folderId });
+  }
+  const noteIds = new Set(target.notes.map((n) => n.id));
+  for (const n of incoming.notes) {
+    if (!noteIds.has(n.id)) target.notes.push({ ...n, folderId: folderMap.get(n.folderId) || n.folderId });
+  }
+  return target;
+}
+
+export async function wipe() {
+  await local.clear();
+  await clearSync();
+  await chrome.storage.session.clear();
+}
+
+export async function getTries() {
+  const { tries } = await local.get('tries');
+  return { count: 0, until: 0, ...tries };
+}
+
+export async function failTry() {
+  const tries = await getTries();
+  tries.count += 1;
+  if (tries.count % MAX_TRIES === 0) tries.until = Date.now() + WAIT_MS * 2 ** (tries.count / MAX_TRIES - 1);
+  await local.set({ tries });
+  return { ...tries, left: MAX_TRIES - (tries.count % MAX_TRIES) };
+}
+
+export function resetTries() {
+  return local.set({ tries: { count: 0, until: 0 } });
+}
+
+async function pushSync(record) {
+  const settings = await getSettings();
+  if (!settings.sync) return 'off';
+  const payload = JSON.stringify(record);
+  const stale = Object.keys(await sync.get(null)).filter((k) => k.startsWith('vault_'));
+  if (payload.length > SYNC_LIMIT) {
+    await sync.remove(stale);
+    await local.set({ syncState: 'full' });
+    return 'full';
+  }
+  const items = { vault_meta: { updatedAt: record.updatedAt, parts: Math.ceil(payload.length / SYNC_CHUNK) } };
+  for (let i = 0; i * SYNC_CHUNK < payload.length; i++) {
+    items[`vault_${i}`] = payload.slice(i * SYNC_CHUNK, (i + 1) * SYNC_CHUNK);
+  }
+  try {
+    await sync.set(items);
+    await sync.remove(stale.filter((k) => !(k in items)));
+    await local.set({ syncState: 'ok' });
+    return 'ok';
+  } catch {
+    await local.set({ syncState: 'error' });
+    return 'error';
+  }
+}
+
+async function clearSync() {
+  const keys = Object.keys(await sync.get(null)).filter((k) => k.startsWith('vault_'));
+  await sync.remove(keys);
+  await local.set({ syncState: 'off' });
+}
+
+export async function pullSync() {
+  if (!(await getSettings()).sync) return false;
+  const all = await sync.get(null);
+  const meta = all.vault_meta;
+  if (!meta) return false;
+  const current = await getRecord();
+  if (current && current.updatedAt >= meta.updatedAt) return false;
+  let payload = '';
+  for (let i = 0; i < meta.parts; i++) {
+    if (typeof all[`vault_${i}`] !== 'string') return false;
+    payload += all[`vault_${i}`];
+  }
+  try {
+    const record = JSON.parse(payload);
+    await local.set({ record });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncState() {
+  return (await local.get('syncState')).syncState || 'off';
+}

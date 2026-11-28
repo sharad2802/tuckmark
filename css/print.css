@@ -1,0 +1,4 @@
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 64px auto; padding: 0 24px; color: #1f2328; }
+h1 { font-size: 22px; font-weight: 600; }
+.code { font: 600 26px/1.4 ui-monospace, Menlo, monospace; letter-spacing: 2px; padding: 20px; border: 2px solid #1f2328; border-radius: 12px; text-align: center; }
+.date { color: #62666d; font-size: 14px; }
