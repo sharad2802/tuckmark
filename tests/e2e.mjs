@@ -28,7 +28,7 @@ async function test(name, fn) {
 }
 
 const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'tuckmark-')), {
-  executablePath: CHROME,
+  ...(CHROME ? { executablePath: CHROME } : { channel: 'chromium' }),
   headless: true,
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   viewport: { width: 400, height: 640 },

@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml/badge.svg"></a>
   <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-0F6E56">
   <img alt="AES-256-GCM" src="https://img.shields.io/badge/encryption-AES--256--GCM-0F6E56">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-534AB7">
@@ -123,7 +124,7 @@ Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected 
 
 ## Tests
 
-There are two test suites, and both pass on every change.
+There are two test suites. GitHub runs both on every push, and the **Tests** badge at the top shows the latest result.
 
 ```sh
 npm install          # once, for the browser tests
