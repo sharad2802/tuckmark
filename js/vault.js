@@ -11,6 +11,8 @@ const MAX_TRIES = 5;
 const WAIT_MS = 5 * 60_000;
 const SYNC_CHUNK = 7000;
 const SYNC_LIMIT = 90_000;
+const PUSH_GAP = 2000;
+const TOMBSTONE_MS = 90 * 24 * 60 * 60_000;
 
 export const BACKUP_FORMAT = 'tuckmark-backup';
 
@@ -18,10 +20,13 @@ export async function getRecord() {
   return (await local.get('record')).record || null;
 }
 
-async function putRecord(record) {
+async function putRecord(record, { keys = false } = {}) {
   record.updatedAt = Date.now();
+  record.rev = (record.rev || 0) + 1;
+  if (keys) record.keysRev = (record.keysRev || 0) + 1;
   await local.set({ record });
-  await pushSync(record);
+  if (keys) await flushSync();
+  else schedulePush();
 }
 
 export async function getSettings() {
@@ -71,24 +76,41 @@ export async function create(passphrase) {
   const recSalt = randomBytes(16);
   const recovery = { salt: toB64(recSalt), wrap: await wrapKey(mk, await deriveKek(code, recSalt)) };
 
-  await putRecord({ v: 1, iterations: ITERATIONS, slots, recovery });
+  await putRecord({ v: 1, vid: toB64(randomBytes(12)), iterations: ITERATIONS, slots, recovery }, { keys: true });
   await resetTries();
   return { code, ctx: { mk, slot: index }, data };
 }
 
-export async function unlock(passphrase) {
-  const record = await getRecord();
+async function findSlot(record, passphrase) {
   const keys = await Promise.all(record.slots.map((s) => tryUnwrap(s, passphrase, record.iterations)));
   const slot = keys.findIndex(Boolean);
-  if (slot < 0) return null;
-  const mk = keys[slot];
-  return { ctx: { mk, slot }, data: await open(mk, record.slots[slot].box) };
+  return slot < 0 ? null : { mk: keys[slot], slot };
+}
+
+export async function unlock(passphrase) {
+  const record = await getRecord();
+  let found = await findSlot(record, passphrase);
+  if (!found) {
+    const remote = await newerRemoteKeys(record);
+    found = remote && (await findSlot(remote, passphrase));
+    if (!found) return null;
+    adoptKeys(record, remote, found.slot);
+    await local.set({ record });
+  }
+  return { ctx: found, data: await open(found.mk, record.slots[found.slot].box) };
 }
 
 export async function unlockWithRecovery(code) {
   const record = await getRecord();
-  const mk = await tryUnwrap(record.recovery, normalizeRecoveryCode(code), record.iterations);
-  if (!mk) return null;
+  const secret = normalizeRecoveryCode(code);
+  let mk = await tryUnwrap(record.recovery, secret, record.iterations);
+  if (!mk) {
+    const remote = await newerRemoteKeys(record);
+    mk = remote && (await tryUnwrap(remote.recovery, secret, remote.iterations));
+    if (!mk) return null;
+    record.recovery = remote.recovery;
+    await local.set({ record });
+  }
   for (const [slot, s] of record.slots.entries()) {
     try {
       const data = await open(mk, s.box);
@@ -104,6 +126,7 @@ export async function load(ctx) {
 }
 
 export async function save(ctx, data) {
+  await reconcile(ctx, data);
   const record = await getRecord();
   const other = 1 - ctx.slot;
   const otherSize = boxSize(record.slots[other].box);
@@ -130,36 +153,39 @@ export async function verify(ctx, passphrase) {
   return Boolean(await tryUnwrap(record.slots[ctx.slot], passphrase, record.iterations));
 }
 
-export async function changePassphrase(ctx, current, next) {
+export async function changePassphrase(ctx, current, next, data) {
+  if (data) await reconcile(ctx, data);
   if (!(await verify(ctx, current))) return 'wrong';
   const record = await getRecord();
   const other = record.slots[1 - ctx.slot];
   if (await tryUnwrap(other, next, record.iterations)) return 'taken';
   record.slots[ctx.slot] = await passSlot(ctx.mk, next, record.slots[ctx.slot].box);
   record.iterations = ITERATIONS;
-  await putRecord(record);
+  await putRecord(record, { keys: true });
   return 'ok';
 }
 
 export async function resetPassphrase(ctx, next) {
   const record = await getRecord();
   record.slots[ctx.slot] = await passSlot(ctx.mk, next, record.slots[ctx.slot].box);
-  await putRecord(record);
+  await putRecord(record, { keys: true });
   await resetTries();
 }
 
 export async function newRecoveryCode(ctx, data) {
   const code = recoveryCode();
   if (data.kind !== 'real') return code;
+  await reconcile(ctx, data);
   const record = await getRecord();
   const salt = randomBytes(16);
   record.recovery = { salt: toB64(salt), wrap: await wrapKey(ctx.mk, await deriveKek(code, salt)) };
-  await putRecord(record);
+  await putRecord(record, { keys: true });
   return code;
 }
 
 export async function enableDecoy(ctx, data, current, decoyPassphrase) {
   if (data.kind !== 'real') return 'unavailable';
+  await reconcile(ctx, data);
   if (!(await verify(ctx, current))) return 'wrong';
   if (similar(current, decoyPassphrase)) return 'similar';
 
@@ -168,6 +194,7 @@ export async function enableDecoy(ctx, data, current, decoyPassphrase) {
   const decoyKey = await newMasterKey();
   const decoyBox = await seal(decoyKey, decoyVault(), boxSize(record.slots[ctx.slot].box));
   record.slots[other] = await passSlot(decoyKey, decoyPassphrase, decoyBox);
+  record.keysRev = (record.keysRev || 0) + 1;
   await local.set({ record });
 
   data.decoy = await exportKey(decoyKey);
@@ -176,9 +203,11 @@ export async function enableDecoy(ctx, data, current, decoyPassphrase) {
 }
 
 export async function disableDecoy(ctx, data) {
+  await reconcile(ctx, data);
   const record = await getRecord();
   const other = 1 - ctx.slot;
   record.slots[other] = await fillerSlot(boxSize(record.slots[ctx.slot].box));
+  record.keysRev = (record.keysRev || 0) + 1;
   await local.set({ record });
   delete data.decoy;
   await save(ctx, data);
@@ -257,9 +286,116 @@ export function resetTries() {
   return local.set({ tries: { count: 0, until: 0 } });
 }
 
+const stamp = (item) => item.updatedAt || item.createdAt || 0;
+
+export function remove(data, kind, id) {
+  data[kind] = data[kind].filter((item) => item.id !== id);
+  data.deleted = { ...data.deleted, [id]: Date.now() };
+}
+
+function mergeChanges(target, incoming) {
+  const deleted = { ...target.deleted };
+  for (const [id, at] of Object.entries(incoming.deleted || {})) deleted[id] = Math.max(at, deleted[id] || 0);
+  for (const kind of ['folders', 'bookmarks', 'notes']) {
+    const mine = new Map(target[kind].map((item) => [item.id, item]));
+    for (const item of incoming[kind] || []) {
+      const own = mine.get(item.id);
+      if (!own) target[kind].push(item);
+      else if (stamp(item) > stamp(own)) Object.assign(own, item);
+      else if (kind === 'bookmarks') {
+        own.visits = Math.max(own.visits || 0, item.visits || 0);
+        own.lastVisited = Math.max(own.lastVisited || 0, item.lastVisited || 0) || undefined;
+      }
+    }
+    target[kind] = target[kind].filter((item) => !(item.id in deleted) || stamp(item) > deleted[item.id]);
+  }
+  const cutoff = Date.now() - TOMBSTONE_MS;
+  target.deleted = Object.fromEntries(Object.entries(deleted).filter(([, at]) => at > cutoff));
+}
+
+function adoptKeys(record, remote, slot) {
+  record.iterations = remote.iterations;
+  record.recovery = remote.recovery;
+  record.keysRev = remote.keysRev;
+  record.slots[slot] = { ...remote.slots[slot], box: record.slots[slot].box };
+}
+
+const sameVault = (a, b) => !a.vid || !b.vid || a.vid === b.vid;
+
+async function readRemote() {
+  const all = await sync.get(null);
+  const meta = all.vault_meta;
+  if (!meta) return null;
+  let payload = '';
+  for (let i = 0; i < meta.parts; i++) {
+    if (typeof all[`vault_${i}`] !== 'string') return null;
+    payload += all[`vault_${i}`];
+  }
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return null;
+  }
+}
+
+async function syncedRev() {
+  return (await local.get('syncedRev')).syncedRev || 0;
+}
+
+async function newerRemoteKeys(record) {
+  if (!(await getSettings()).sync) return null;
+  const remote = await readRemote();
+  return remote && sameVault(remote, record) && (remote.keysRev || 0) > (record.keysRev || 0) ? remote : null;
+}
+
+async function reconcile(ctx, data) {
+  if (!(await getSettings()).sync) return;
+  const [remote, record, seen] = await Promise.all([readRemote(), getRecord(), syncedRev()]);
+  if (!remote || !record || (remote.rev || 0) <= seen || !sameVault(remote, record)) return;
+
+  let theirs = null;
+  try {
+    theirs = await open(ctx.mk, remote.slots[ctx.slot].box);
+  } catch {}
+  const keysCurrent = (remote.keysRev || 0) >= (record.keysRev || 0);
+  if ((remote.keysRev || 0) > (record.keysRev || 0)) adoptKeys(record, remote, ctx.slot);
+  record.slots[1 - ctx.slot] = remote.slots[1 - ctx.slot];
+  if (theirs) {
+    if (data.kind === 'real' && keysCurrent) {
+      if (theirs.decoy) data.decoy = theirs.decoy;
+      else delete data.decoy;
+    }
+    mergeChanges(data, theirs);
+  }
+  record.rev = Math.max(record.rev || 0, remote.rev);
+  await local.set({ record, syncedRev: remote.rev });
+}
+
+let pushTimer = null;
+let lastPush = 0;
+
+function schedulePush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(flushSync, Math.max(0, lastPush + PUSH_GAP - Date.now()));
+}
+
+export async function flushSync() {
+  clearTimeout(pushTimer);
+  pushTimer = null;
+  const record = await getRecord();
+  if (!record || (record.rev || 0) <= (await syncedRev())) return 'idle';
+  lastPush = Date.now();
+  return pushSync(record);
+}
+
 async function pushSync(record) {
   const settings = await getSettings();
   if (!settings.sync) return 'off';
+  const { vault_meta: meta } = await sync.get('vault_meta');
+  if (meta && (meta.rev || 0) > (await syncedRev()) && (meta.rev || 0) !== record.rev) {
+    await local.set({ syncState: 'pending' });
+    return 'pending';
+  }
   const payload = JSON.stringify(record);
   const stale = Object.keys(await sync.get(null)).filter((k) => k.startsWith('vault_'));
   if (payload.length > SYNC_LIMIT) {
@@ -267,46 +403,42 @@ async function pushSync(record) {
     await local.set({ syncState: 'full' });
     return 'full';
   }
-  const items = { vault_meta: { updatedAt: record.updatedAt, parts: Math.ceil(payload.length / SYNC_CHUNK) } };
+  const items = { vault_meta: { updatedAt: record.updatedAt, rev: record.rev || 0, parts: Math.ceil(payload.length / SYNC_CHUNK) } };
   for (let i = 0; i * SYNC_CHUNK < payload.length; i++) {
     items[`vault_${i}`] = payload.slice(i * SYNC_CHUNK, (i + 1) * SYNC_CHUNK);
   }
   try {
     await sync.set(items);
-    await sync.remove(stale.filter((k) => !(k in items)));
-    await local.set({ syncState: 'ok' });
+    const leftover = stale.filter((k) => !(k in items));
+    if (leftover.length) await sync.remove(leftover);
+    await local.set({ syncState: 'ok', syncedRev: record.rev || 0 });
     return 'ok';
   } catch {
     await local.set({ syncState: 'error' });
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(flushSync, 60_000);
     return 'error';
   }
 }
 
 async function clearSync() {
   const keys = Object.keys(await sync.get(null)).filter((k) => k.startsWith('vault_'));
-  await sync.remove(keys);
-  await local.set({ syncState: 'off' });
+  if (keys.length) await sync.remove(keys);
+  await local.set({ syncState: 'off', syncedRev: 0 });
 }
 
 export async function pullSync() {
   if (!(await getSettings()).sync) return false;
-  const all = await sync.get(null);
-  const meta = all.vault_meta;
-  if (!meta) return false;
+  const remote = await readRemote();
+  if (!remote) return false;
   const current = await getRecord();
-  if (current && current.updatedAt >= meta.updatedAt) return false;
-  let payload = '';
-  for (let i = 0; i < meta.parts; i++) {
-    if (typeof all[`vault_${i}`] !== 'string') return false;
-    payload += all[`vault_${i}`];
+  const seen = await syncedRev();
+  if (current) {
+    const unpushed = (current.rev || 0) > seen;
+    if (unpushed || (remote.rev || 0) <= seen || !sameVault(remote, current)) return false;
   }
-  try {
-    const record = JSON.parse(payload);
-    await local.set({ record });
-    return true;
-  } catch {
-    return false;
-  }
+  await local.set({ record: remote, syncedRev: remote.rev || 0 });
+  return true;
 }
 
 export async function syncState() {

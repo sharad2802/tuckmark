@@ -5,8 +5,14 @@ const dec = new TextDecoder();
 const AES = { name: 'AES-GCM', length: 256 };
 const MIN_PAD = 4096;
 
+const ENTROPY_LIMIT = 65536;
+
 export function randomBytes(n) {
-  return crypto.getRandomValues(new Uint8Array(n));
+  const bytes = new Uint8Array(n);
+  for (let i = 0; i < n; i += ENTROPY_LIMIT) {
+    crypto.getRandomValues(bytes.subarray(i, i + ENTROPY_LIMIT));
+  }
+  return bytes;
 }
 
 export function toB64(bytes) {

@@ -748,6 +748,24 @@ await test('Inside an incognito window: switch locked, link stays there, visit n
   assert.equal(after, before);
 });
 
+await test('A failed save shows an error, and retrying saves once', async () => {
+  await open();
+  await waitText('Bookmarks');
+  await app((a) => a.go('save', { title: 'Retry me', url: 'https://retry.example.com/' }));
+  await page.evaluate(() => {
+    const area = chrome.storage.local;
+    const set = area.set;
+    area.set = async () => { area.set = set; throw new Error('disk full'); };
+  });
+  await page.locator('form button[type=submit]').click();
+  await waitText('Couldn’t save');
+  assert.ok(await page.locator('form').isVisible());
+  await page.locator('form button[type=submit]').click();
+  await page.waitForSelector('.tabs');
+  assert.equal((await data()).bookmarks.filter((b) => b.title === 'Retry me').length, 1);
+  await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Retry me'); await a.persist(); });
+});
+
 await test('No page errors during the whole run', async () => {
   assert.deepEqual(errors, []);
 });

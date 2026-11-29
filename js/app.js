@@ -147,6 +147,7 @@ async function start() {
   app.win = { incognito: win.incognito, id: win.id };
   [app.tab, app.pending] = await Promise.all([currentTab(), takePending()]);
 
+  await vault.flushSync();
   await vault.pullSync();
   if (!(await vault.getRecord())) return app.go('setup');
 
@@ -161,6 +162,9 @@ async function start() {
     app.go('unlock');
   }
 }
+
+window.addEventListener('pagehide', () => vault.flushSync());
+window.addEventListener('unhandledrejection', () => app.toast('Something went wrong. Your last change may not be saved.'));
 
 document.addEventListener('pointerdown', () => app.ctx && session.touch());
 document.addEventListener('keydown', () => app.ctx && session.touch());

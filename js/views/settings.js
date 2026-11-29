@@ -180,7 +180,7 @@ export function changePassphrase(app) {
     if (error.textContent) return;
     submit.disabled = true;
     submit.textContent = 'Saving…';
-    const result = await vault.changePassphrase(app.ctx, current.input.value, next.input.value);
+    const result = await vault.changePassphrase(app.ctx, current.input.value, next.input.value, app.data);
     submit.disabled = false;
     submit.textContent = 'Change passphrase';
     if (result === 'wrong') error.textContent = "Your current passphrase isn't right.";

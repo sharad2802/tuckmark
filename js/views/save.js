@@ -1,11 +1,12 @@
-import { h, icon, header, field, showError } from '../ui.js';
+import { h, icon, header, field, showError, SAVE_FAILED } from '../ui.js';
 import { uid } from '../defaults.js';
+import * as vault from '../vault.js';
 
 export function addFolder(app, name) {
   const clean = name.trim().slice(0, 40);
   const existing = app.data.folders.find((f) => f.name.toLowerCase() === clean.toLowerCase());
   if (existing) return existing;
-  const folder = { id: uid(), name: clean };
+  const folder = { id: uid(), name: clean, createdAt: Date.now() };
   app.data.folders.push(folder);
   return folder;
 }
@@ -24,6 +25,7 @@ export function save(app) {
   const folders = h('div', { class: 'options', role: 'radiogroup', 'aria-labelledby': 'folder-label' });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' });
+  const draftId = uid();
   let confirmDelete = false;
 
   function draw() {
@@ -89,13 +91,19 @@ export function save(app) {
       folderId = addFolder(app, state.newName).id;
     }
     const title = name.value.trim() || link.hostname;
-    if (editing) {
-      Object.assign(editing, { title, url: link.href, folderId });
+    const target = editing || app.data.bookmarks.find((b) => b.id === draftId);
+    if (target) {
+      Object.assign(target, { title, url: link.href, folderId, updatedAt: Date.now() });
     } else {
-      app.data.bookmarks.push({ id: uid(), title, url: link.href, folderId, createdAt: Date.now(), visits: 0 });
+      app.data.bookmarks.push({ id: draftId, title, url: link.href, folderId, createdAt: Date.now(), visits: 0 });
     }
     prefs.lastFolderId = folderId;
-    await app.persist();
+    try {
+      await app.persist();
+    } catch {
+      showError(error, SAVE_FAILED);
+      return;
+    }
     app.toast(editing ? 'Bookmark updated' : 'Saved to your vault');
     app.go('library');
   }
@@ -106,8 +114,15 @@ export function save(app) {
       deleteBtn.textContent = 'Click again to delete';
       return;
     }
-    app.data.bookmarks = app.data.bookmarks.filter((b) => b !== editing);
-    await app.persist();
+    vault.remove(app.data, 'bookmarks', editing.id);
+    try {
+      await app.persist();
+    } catch {
+      delete app.data.deleted[editing.id];
+      app.data.bookmarks.push(editing);
+      showError(error, SAVE_FAILED);
+      return;
+    }
     app.toast('Bookmark deleted');
     app.go('library');
   }

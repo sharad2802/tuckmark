@@ -1,3 +1,5 @@
+import { flushSync } from './js/vault.js';
+
 const MENU = 'save-to-vault';
 
 function createMenu() {
@@ -31,6 +33,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 chrome.alarms.onAlarm.addListener(async ({ name }) => {
   if (name !== 'auto-lock') return;
+  await flushSync();
   const [{ settings }, { unlocked }] = await Promise.all([
     chrome.storage.local.get('settings'),
     chrome.storage.session.get('unlocked')

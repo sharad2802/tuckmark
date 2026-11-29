@@ -8,6 +8,7 @@ const REAL = 'maple river window ninety';
 const DECOY = 'sunny garden lantern';
 
 async function fresh() {
+  await vault.flushSync();
   await chrome.storage.local.clear();
   await chrome.storage.sync.clear();
   return vault.create(REAL);
@@ -138,4 +139,120 @@ test('helpers', () => {
   assert.ok(strength('1234').score <= 1);
   assert.ok(similar('maple river', 'Maple  River'));
   assert.ok(!similar('maple river window', 'sunny garden lantern'));
+});
+
+test('a large vault still saves and opens', async () => {
+  const { ctx, data } = await fresh();
+  for (let i = 0; i < 600; i++) {
+    data.bookmarks.push({ id: `b${i}`, title: `Bookmark number ${i} about something`, url: `https://example.com/articles/${i}/a-typical-length-path`, folderId: data.folders[0].id });
+  }
+  await vault.save(ctx, data);
+  const opened = await vault.unlock(REAL);
+  assert.equal(opened.data.bookmarks.length, 600);
+});
+
+const NEXT = 'copper tiger meadow seven';
+const devices = {};
+let current = null;
+
+async function useDevice(name) {
+  await vault.flushSync();
+  if (current) devices[current] = structuredClone(chrome.storage.local.dump());
+  const local = chrome.storage.local.dump();
+  for (const k of Object.keys(local)) delete local[k];
+  Object.assign(local, structuredClone(devices[name] || {}));
+  current = name;
+}
+
+async function twoDevices() {
+  current = null;
+  for (const k of Object.keys(devices)) delete devices[k];
+  await useDevice('A');
+  const a = await fresh();
+  await useDevice('B');
+  await vault.pullSync();
+  const b = await vault.unlock(REAL);
+  return { a, b };
+}
+
+const mark = (title) => ({ id: `id-${title}`, title, url: `https://example.com/${title}`, folderId: 'f', createdAt: Date.now(), visits: 0 });
+
+test('a stale device cannot bring back an old passphrase', async () => {
+  const { a, b } = await twoDevices();
+  assert.equal(await vault.changePassphrase(b.ctx, REAL, NEXT, b.data), 'ok');
+
+  await useDevice('A');
+  a.data.bookmarks.push(mark('from-a'));
+  await vault.save(a.ctx, a.data);
+
+  await useDevice('C');
+  await vault.pullSync();
+  assert.equal(await vault.unlock(REAL), null);
+  const opened = await vault.unlock(NEXT);
+  assert.ok(opened);
+  assert.ok(opened.data.bookmarks.some((x) => x.title === 'from-a'));
+});
+
+test('a stale device cannot bring back an old recovery code', async () => {
+  const { a, b } = await twoDevices();
+  const fresh_ = await vault.newRecoveryCode(b.ctx, b.data);
+  await useDevice('A');
+  a.data.bookmarks.push(mark('later'));
+  await vault.save(a.ctx, a.data);
+  await useDevice('C');
+  await vault.pullSync();
+  assert.ok(await vault.unlockWithRecovery(fresh_));
+});
+
+test('edits on two devices are merged, deletes stay deleted', async () => {
+  const { a, b } = await twoDevices();
+  a.data.bookmarks.push(mark('shared'));
+  await useDevice('A');
+  await vault.save(a.ctx, a.data);
+  await useDevice('B');
+  await vault.save(b.ctx, b.data);
+  assert.ok(b.data.bookmarks.some((x) => x.title === 'shared'));
+  const gone = 'id-shared';
+
+  b.data.bookmarks.push(mark('from-b'));
+  await vault.save(b.ctx, b.data);
+
+  await useDevice('A');
+  a.data.bookmarks.push(mark('from-a'));
+  vault.remove(a.data, 'bookmarks', gone);
+  await vault.save(a.ctx, a.data);
+  assert.ok(a.data.bookmarks.some((x) => x.title === 'from-b'), 'A sees B’s bookmark');
+
+  await useDevice('B');
+  await vault.save(b.ctx, b.data);
+  const titles = b.data.bookmarks.map((x) => x.title);
+  assert.ok(titles.includes('from-a') && titles.includes('from-b'));
+  assert.ok(!b.data.bookmarks.some((x) => x.id === gone), 'deleted bookmark stays deleted');
+});
+
+test('unlocking with a passphrase changed on another device works before syncing', async () => {
+  const { a, b } = await twoDevices();
+  await useDevice('A');
+  a.data.bookmarks.push(mark('unsynced'));
+  await useDevice('B');
+  await vault.changePassphrase(b.ctx, REAL, NEXT, b.data);
+  await useDevice('A');
+  const opened = await vault.unlock(NEXT);
+  assert.ok(opened, 'new passphrase unlocks the stale device');
+});
+
+test('fast autosave stays inside Chrome sync limits', async () => {
+  const { ctx, data } = await fresh();
+  data.notes.push({ id: 'n1', title: 'Draft', body: '', folderId: data.folders[0].id, updatedAt: Date.now() });
+  for (let i = 0; i < 150; i++) {
+    data.notes[0].body = `typed ${i}`;
+    data.notes[0].updatedAt = Date.now();
+    await vault.save(ctx, data);
+    assert.notEqual(await vault.syncState(), 'error', `save ${i} hit the sync limit`);
+  }
+  await vault.flushSync();
+  await chrome.storage.local.clear();
+  await vault.pullSync();
+  const opened = await vault.unlock(REAL);
+  assert.equal(opened.data.notes[0].body, 'typed 149');
 });

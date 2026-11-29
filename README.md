@@ -128,13 +128,13 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 
 ```sh
 npm install          # once, for the browser tests
-npm test             # vault and encryption logic, runs in Node in a few seconds
-npm run test:e2e     # 68 end-to-end tests that drive the real extension in Chrome
+npm test             # 17 vault and encryption tests, run in Node in a few seconds
+npm run test:e2e     # 69 end-to-end tests that drive the real extension in Chrome
 ```
 
 The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup, recovery codes (copy, download, print, Gmail, Keep), saving and editing bookmarks, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), and right-click saving. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
-The Node suite tests the vault code directly with a mocked `chrome.storage`:
+The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 
 ### Manual checks
 
@@ -157,7 +157,7 @@ Use these after loading the extension unpacked:
 
 ```
 manifest.json      Manifest V3 configuration
-background.js      Right-click menu and auto-lock timer
+background.js      Right-click menu, auto-lock timer, pending sync uploads
 popup.html         The whole interface (also opens in a tab for restoring backups)
 print.html         Printable recovery code page
 js/crypto.js       Key derivation, key wrapping, padded encryption, recovery codes

@@ -150,6 +150,8 @@ export function applyTheme(theme) {
   else document.documentElement.dataset.theme = theme;
 }
 
+export const SAVE_FAILED = 'Couldn’t save. Your vault wasn’t changed. Try again.';
+
 export function showError(el, message) {
   el.textContent = message;
   if (message) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));

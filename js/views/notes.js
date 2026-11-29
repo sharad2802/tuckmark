@@ -1,4 +1,5 @@
 import { h, icon, field, relativeDay } from '../ui.js';
+import * as vault from '../vault.js';
 import { uid } from '../defaults.js';
 import { brandBar, sectionTabs, footer, searchBox } from './library.js';
 import { addFolder } from './save.js';
@@ -86,7 +87,14 @@ export function noteEdit(app) {
       if (!note.title && !note.body.trim()) return;
       data.notes.push(note);
     }
-    await app.persist();
+    try {
+      await app.persist();
+    } catch {
+      status.textContent = 'Couldn’t save the last change. Keep typing to retry.';
+      status.classList.add('error');
+      return;
+    }
+    status.classList.remove('error');
     status.textContent = 'Saved · encrypted';
   }
 
@@ -149,7 +157,7 @@ export function noteEdit(app) {
       return;
     }
     clearTimeout(timer);
-    data.notes = data.notes.filter((n) => n.id !== note.id);
+    vault.remove(data, 'notes', note.id);
     await app.persist();
     app.toast('Note deleted');
     app.go('notes');
