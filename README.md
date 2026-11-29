@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="icons/128.png" width="96" height="96" alt="Tuckmark icon">
+  <img src="icons/128.png?v=2" width="96" height="96" alt="Tuckmark icon">
 </p>
 
 <h1 align="center">Tuckmark</h1>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="Tuckmark library in day mode with one-click Save, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
+  <img src="docs/screenshots/hero.png" alt="Tuckmark library in day mode with one-click Save, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
 </p>
 
 ---
@@ -52,19 +52,19 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 
 **Getting started:** create a passphrase and choose whether to sync, save your recovery code, unlock.
 
-<img src="docs/get-started.png" alt="Create passphrase screen with strength meter and the Chrome sync choice, the recovery code shown as a key slip with save options, and the lock screen">
+<img src="docs/screenshots/get-started.png" alt="Create passphrase screen with strength meter and the Chrome sync choice, the recovery code shown as a key slip with save options, and the lock screen">
 
 **Saving and opening:** save in one click with **Change** and **Undo**, use the **⋯** menu on any bookmark, or search and open from the keyboard.
 
-<img src="docs/save-and-open.png" alt="Saved to Reading message with Change and Undo, the bookmark menu with Open in incognito, Edit or move and Delete, and a keyboard search with the first result highlighted">
+<img src="docs/screenshots/save-and-open.png" alt="Saved to Reading message with Change and Undo, the bookmark menu with Open in incognito, Edit or move and Delete, and a keyboard search with the first result highlighted">
 
 **Notes and settings**
 
-<img src="docs/notes-and-settings.png" alt="Notes grouped by folder, the note editor, and the settings screen">
+<img src="docs/screenshots/notes-and-settings.png" alt="Notes grouped by folder, the note editor, and the settings screen">
 
 **Night mode**
 
-<img src="docs/night-mode.png" alt="Library, notes, save page and lock screen in night mode">
+<img src="docs/screenshots/night-mode.png" alt="Library, notes, save page and lock screen in night mode">
 
 ## Install
 
@@ -114,7 +114,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 3. To change what the decoy shows, open **Edit decoy bookmarks and notes** from the same screen.
 4. Turn on a **private mark** in Settings. Your real vault shows a small coloured dot on the lock icon, and the decoy doesn't.
 
-<img src="docs/decoy.png" width="560" alt="Decoy passphrase setup screen next to the settings screen">
+<img src="docs/screenshots/decoy.png" width="560" alt="Decoy passphrase setup screen next to the settings screen">
 
 ### Forgot your passphrase?
 On the lock screen, choose **Use recovery code**, enter the code, and set a new passphrase. Without the passphrase or the recovery code, nobody can open the vault, including you. There's no back door.
