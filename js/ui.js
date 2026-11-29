@@ -47,6 +47,7 @@ export function icon(name, size = 18) {
 
 export function h(tag, props, ...children) {
   const el = document.createElement(tag);
+  if (tag === 'button') el.type = 'button';
   for (const [key, value] of Object.entries(props || {})) {
     if (value == null || value === false) continue;
     if (key === 'class') el.className = value;

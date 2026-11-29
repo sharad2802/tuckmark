@@ -44,6 +44,7 @@ async function open(view) {
   page?.isClosed() === false && (await page.close());
   page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => ['warning', 'error'].includes(m.type()) && errors.push(m.text()));
   await page.goto(`chrome-extension://${id}/popup.html?tab${view ? `&view=${view}` : ''}`);
   await page.waitForSelector('#app > *');
   await page.waitForTimeout(150);
@@ -242,6 +243,14 @@ await test('Delete a bookmark needs two clicks', async () => {
   await button('Click again to delete').click();
   await page.waitForSelector('.tabs');
   assert.equal((await data()).bookmarks.length, 3);
+});
+
+await test('Back on a form screen leaves without a stray submit', async () => {
+  await app((a) => a.go('save', { url: 'https://example.com/', title: 'Example' }));
+  await button('Back').click();
+  await page.waitForSelector('.tabs');
+  await settle();
+  assert.ok(!errors.some((e) => e.includes('not connected')));
 });
 
 await test('The current page shows Save, or Edit once saved', async () => {
