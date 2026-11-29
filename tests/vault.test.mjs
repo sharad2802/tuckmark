@@ -256,3 +256,13 @@ test('fast autosave stays inside Chrome sync limits', async () => {
   const opened = await vault.unlock(REAL);
   assert.equal(opened.data.notes[0].body, 'typed 149');
 });
+
+test('restoring a backup skips links that are not web addresses', () => {
+  const target = { folders: [], bookmarks: [], notes: [] };
+  vault.merge(target, { folders: [], notes: [], bookmarks: [
+    { id: 'a', title: 'Fine', url: 'https://example.com/', folderId: 'x' },
+    { id: 'b', title: 'Settings', url: 'chrome://settings/passwords', folderId: 'x' },
+    { id: 'c', title: 'Script', url: 'javascript:alert(1)', folderId: 'x' }
+  ] });
+  assert.deepEqual(target.bookmarks.map((b) => b.id), ['a']);
+});

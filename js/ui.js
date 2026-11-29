@@ -37,7 +37,7 @@ export function icon(name, size = 18) {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-width', '1.5');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -101,7 +101,7 @@ export function segmented(label, options, value, onChange, tone) {
       'aria-checked': String(o.value === value),
       disabled: o.disabled,
       onClick: () => o.value !== value && onChange(o.value)
-    }, o.icon && icon(o.icon, 15), o.label))
+    }, o.icon && icon(o.icon, 16), o.label))
   );
 }
 

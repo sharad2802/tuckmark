@@ -3,7 +3,7 @@
 Tuckmark doesn't collect, send or sell any data.
 
 - Bookmarks, notes and folder names are encrypted on your device before they are stored.
-- If you turn on Chrome sync in Tuckmark's settings, the encrypted vault is stored in your Google account through Chrome's own sync. Nobody, including the developer, can read it without your passphrase.
+- Chrome sync is off unless you turn it on during setup or in Settings. If you turn it on, the encrypted vault is stored in your Google account through Chrome's own sync. Nobody, including the developer, can read it without your passphrase.
 - Tuckmark has no server, no analytics and no third-party code.
 - Opening a support link (Buy Me a Coffee, GitHub) takes you to that website, which has its own privacy policy.
 

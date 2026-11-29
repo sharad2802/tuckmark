@@ -4,7 +4,7 @@ import { meter, checkNewPassphrase } from './setup.js';
 
 function waitText(until) {
   const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-  return `Too many tries. Try again in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`;
+  return `Too many tries. You can try again in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}, or use your recovery code now.`;
 }
 
 export function unlock(app) {
@@ -45,15 +45,18 @@ export function unlock(app) {
     submit.disabled = false;
     pass.input.select();
     if (tries.until > Date.now()) hold(tries.until);
-    else message.textContent = `That passphrase isn't right.${tries.left <= 3 ? ` ${tries.left} ${tries.left === 1 ? 'try' : 'tries'} left before a wait.` : ''}`;
+    else message.textContent = `That passphrase didn’t work.${tries.left <= 3 ? ` ${tries.left} ${tries.left === 1 ? 'try' : 'tries'} left before a 5-minute wait.` : ''}`;
   }
 
-  return h('form', { class: 'page padded center', onSubmit },
+  return h('form', { class: 'page padded', onSubmit },
+    h('div', { class: 'bar unlock-bar' },
+      h('div', { class: 'logo' }, icon('lock', 14)),
+      h('span', { class: 'bar-title' }, 'Tuckmark')
+    ),
     h('span', { class: 'grow' }),
-    h('div', { class: 'badge solid' }, icon('lock', 28)),
-    h('div', { class: 'intro centered' },
-      h('h2', null, 'Tuckmark is locked'),
-      h('p', { class: 'muted' }, 'Enter your passphrase to unlock.')
+    h('div', { class: 'intro' },
+      h('h2', null, 'Locked'),
+      h('p', null, 'Enter your passphrase to open your bookmarks and notes')
     ),
     field('Passphrase', pass.wrap, message),
     submit,

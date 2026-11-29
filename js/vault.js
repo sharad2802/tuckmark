@@ -63,7 +63,11 @@ async function tryUnwrap(slot, secret, iterations) {
   }
 }
 
-export async function create(passphrase) {
+export async function create(passphrase, { sync } = {}) {
+  if (sync !== undefined) {
+    const { settings } = await local.get('settings');
+    await local.set({ settings: { ...settings, sync } });
+  }
   const mk = await newMasterKey();
   const data = emptyVault('real');
   const box = await seal(mk, data);
@@ -240,6 +244,8 @@ export async function readBackup(text, passphrase) {
   return { error: 'passphrase' };
 }
 
+export const isWebUrl = (url) => /^https?:\/\//i.test(String(url));
+
 export function merge(target, incoming) {
   const byName = new Map(target.folders.map((f) => [f.name.toLowerCase(), f.id]));
   const folderMap = new Map();
@@ -254,7 +260,7 @@ export function merge(target, incoming) {
   }
   const urls = new Set(target.bookmarks.map((b) => b.url));
   for (const b of incoming.bookmarks) {
-    if (!urls.has(b.url)) target.bookmarks.push({ ...b, folderId: folderMap.get(b.folderId) || b.folderId });
+    if (isWebUrl(b.url) && !urls.has(b.url)) target.bookmarks.push({ ...b, folderId: folderMap.get(b.folderId) || b.folderId });
   }
   const noteIds = new Set(target.notes.map((n) => n.id));
   for (const n of incoming.notes) {

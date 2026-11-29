@@ -48,7 +48,7 @@ export const app = {
       this.pending = null;
       this.go('save', { url, title });
     } else {
-      this.go(params.get('view') || 'library');
+      this.go(params.get('view') || 'library', params.has('id') ? { id: params.get('id') } : {});
     }
   },
 
@@ -68,8 +68,12 @@ export const app = {
     render();
   },
 
-  async open(bookmark) {
-    const incognito = this.win.incognito || this.mode === 'incognito';
+  async open(bookmark, mode) {
+    if (!vault.isWebUrl(bookmark.url)) {
+      this.toast('Only web addresses can be opened');
+      return;
+    }
+    const incognito = this.win.incognito || (mode || this.mode) === 'incognito';
     if (!incognito) {
       bookmark.visits = (bookmark.visits || 0) + 1;
       bookmark.lastVisited = Date.now();
@@ -77,7 +81,7 @@ export const app = {
     }
     if (this.win.incognito) {
       await chrome.tabs.create({ url: bookmark.url, windowId: this.win.id });
-    } else if (this.mode === 'incognito') {
+    } else if (incognito) {
       if (!(await chrome.extension.isAllowedIncognitoAccess())) {
         this.toast('Turn on "Allow in Incognito" for this extension in chrome://extensions');
         return;
@@ -96,16 +100,19 @@ export const app = {
     if (!this.inTab) window.close();
   },
 
-  openInTab(view) {
-    chrome.tabs.create({ url: chrome.runtime.getURL(`popup.html?tab&view=${view}`) });
+  openInTab(view, id) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(`popup.html?tab&view=${view}${id ? `&id=${encodeURIComponent(id)}` : ''}`) });
     if (!this.inTab) window.close();
   },
 
-  toast(message) {
+  toast(message, actions = []) {
     document.querySelector('.toast')?.remove();
-    const el = h('div', { class: 'toast', role: 'status' }, message);
+    const el = h('div', { class: 'toast', role: 'status' },
+      h('span', null, message),
+      actions.map(([label, run]) => h('button', { type: 'button', onClick: () => { el.remove(); run(); } }, label))
+    );
     document.body.append(el);
-    setTimeout(() => el.remove(), 2400);
+    setTimeout(() => el.remove(), actions.length ? 6000 : 2400);
   },
 
   async lockDeadline() {

@@ -1,4 +1,4 @@
-import { h, icon, field, relativeDay } from '../ui.js';
+import { h, icon, field, relativeDay, SAVE_FAILED } from '../ui.js';
 import * as vault from '../vault.js';
 import { uid } from '../defaults.js';
 import { brandBar, sectionTabs, footer, searchBox } from './library.js';
@@ -49,10 +49,10 @@ export function notes(app) {
     sectionTabs(app, 'notes'),
     h('div', { class: 'pad-x toolbar-row' },
       searchBox('Search notes', app.noteQuery, (q) => { app.noteQuery = q; fill(); }),
-      h('button', { class: 'btn small primary', onClick: () => app.go('noteEdit', {}) }, icon('plus', 15), 'New note')
+      h('button', { class: 'btn small primary', onClick: () => app.go('noteEdit', {}) }, icon('plus', 16), 'New note')
     ),
     list,
-    footer(app, 'Notes are encrypted and synced')
+    footer(app)
   );
 }
 
@@ -65,14 +65,13 @@ export function noteEdit(app) {
     note = { id: uid(), title: '', body: '', folderId, updatedAt: Date.now() };
   }
 
-  const status = h('small', { class: 'muted grow' }, fresh ? 'New note' : 'Saved · encrypted');
+  const status = h('span', { class: 'grow ellipsis' }, fresh ? 'New note · encrypted when saved' : 'Saved · encrypted');
   const title = h('input', { class: 'note-title', placeholder: 'Title', value: note.title, maxLength: 200, 'aria-label': 'Title', autofocus: fresh });
   const body = h('textarea', { class: 'note-body', placeholder: 'Write something…', 'aria-label': 'Note' });
   body.value = note.body;
   const words = h('span');
   const folderRow = h('div', { class: 'pad-x' });
   let timer;
-  let confirmDelete = false;
 
   const countWords = () => {
     const n = body.value.trim() ? body.value.trim().split(/\s+/).length : 0;
@@ -90,7 +89,7 @@ export function noteEdit(app) {
     try {
       await app.persist();
     } catch {
-      status.textContent = 'Couldn’t save the last change. Keep typing to retry.';
+      status.textContent = 'Couldn’t save the last change. Keep typing to retry';
       status.classList.add('error');
       return;
     }
@@ -149,18 +148,33 @@ export function noteEdit(app) {
   }
 
   async function remove() {
-    if (!confirmDelete) {
-      confirmDelete = true;
-      deleteBtn.setAttribute('aria-label', 'Click again to delete');
-      deleteBtn.classList.add('armed');
-      app.toast('Click delete again to remove this note');
+    clearTimeout(timer);
+    const existed = data.notes.includes(note);
+    vault.remove(data, 'notes', note.id);
+    try {
+      await app.persist();
+    } catch {
+      if (existed) data.notes.push(note);
+      delete data.deleted[note.id];
+      status.textContent = SAVE_FAILED;
+      status.classList.add('error');
       return;
     }
-    clearTimeout(timer);
-    vault.remove(data, 'notes', note.id);
-    await app.persist();
-    app.toast('Note deleted');
     app.go('notes');
+    if (existed) {
+      app.toast(`Deleted “${note.title || 'Untitled'}”`, [['Undo', async () => {
+        delete data.deleted[note.id];
+        data.notes.push(note);
+        await app.persist().catch(() => app.toast(SAVE_FAILED));
+        app.refresh();
+      }]]);
+    }
+  }
+
+  async function openInTab() {
+    clearTimeout(timer);
+    await store();
+    app.openInTab('noteEdit', note.id);
   }
 
   async function back() {
@@ -179,8 +193,9 @@ export function noteEdit(app) {
   return h('div', { class: 'page' },
     h('header', { class: 'bar' },
       h('button', { class: 'icon-btn', 'aria-label': 'Back to notes', onClick: back }, icon('back')),
-      status,
       select,
+      h('span', { class: 'grow' }),
+      !app.inTab && h('button', { type: 'button', class: 'btn small', onClick: openInTab }, icon('open', 14), 'Open in a tab'),
       deleteBtn
     ),
     folderRow,
@@ -194,10 +209,9 @@ export function noteEdit(app) {
       ),
       body
     ),
-    h('footer', { class: 'foot' },
+    h('footer', { class: 'foot', role: 'status' },
       h('span', { class: 'foot-icon' }, icon('lock', 14)),
-      h('span', null, 'Only readable after unlock'),
-      h('span', { class: 'grow' }),
+      status,
       words
     )
   );

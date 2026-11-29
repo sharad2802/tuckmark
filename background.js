@@ -26,7 +26,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     await chrome.action.openPopup();
   } catch {
-    chrome.action.setBadgeBackgroundColor({ color: '#0F6E56' });
+    chrome.action.setBadgeBackgroundColor({ color: '#272343' });
     chrome.action.setBadgeText({ text: '1' });
   }
 });

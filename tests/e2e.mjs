@@ -74,7 +74,7 @@ async function unlock(passphrase) {
 
 async function lock() {
   await app((a) => a.lock());
-  await waitText('Tuckmark is locked');
+  await waitText('Enter your passphrase to open');
 }
 
 async function save(title, url, folder, newFolder) {
@@ -117,11 +117,16 @@ await test('Strength meter rates four words as strong', async () => {
   assert.match(await page.locator('.meter-label').innerText(), /strong · 4 words/i);
 });
 
+await test('Setup asks about Chrome sync, off by default', async () => {
+  assert.equal(await page.locator('#sync').isChecked(), false);
+  await page.locator('#sync').check();
+});
+
 await test('Setup creates the vault and shows a recovery code', async () => {
   await passwords().nth(1).fill(REAL);
   await button('Continue').click();
   await page.waitForSelector('.code', { timeout: 15000 });
-  recoveryCode = await page.locator('.code').innerText();
+  recoveryCode = await page.locator('.slip-code').innerText();
   assert.match(recoveryCode, /^[A-Z0-9]{5}(-[A-Z0-9]{5}){3}$/);
   assert.ok((await store()).record);
 });
@@ -225,8 +230,9 @@ await test('Folder chips filter the list', async () => {
   assert.equal(await page.locator('.row').count(), 4);
 });
 
-await test('Edit a bookmark: rename and move', async () => {
-  await page.getByRole('button', { name: 'Edit Long reads' }).click();
+await test('Edit a bookmark from the row menu: rename and move', async () => {
+  await page.getByRole('button', { name: 'More for Long reads' }).click();
+  await page.getByRole('menuitem', { name: 'Edit or move' }).click();
   await page.getByLabel('Name').fill('Weekend reading');
   await page.getByRole('radio', { name: /^Personal/ }).click();
   await page.locator('form button[type=submit]').click();
@@ -236,13 +242,26 @@ await test('Edit a bookmark: rename and move', async () => {
   assert.equal(b.folderId, personal.id);
 });
 
-await test('Delete a bookmark needs two clicks', async () => {
-  await page.getByRole('button', { name: 'Edit Weekend reading' }).click();
-  await button('Delete').click();
-  assert.equal((await data()).bookmarks.length, 4);
-  await button('Click again to delete').click();
-  await page.waitForSelector('.tabs');
+await test('Delete from the row menu, with Undo', async () => {
+  const del = async () => {
+    await page.getByRole('button', { name: 'More for Weekend reading' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await waitText('Deleted “Weekend reading”');
+  };
+  await del();
   assert.equal((await data()).bookmarks.length, 3);
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await settle();
+  assert.equal((await data()).bookmarks.length, 4);
+  await del();
+  assert.equal((await data()).bookmarks.length, 3);
+});
+
+await test('Escape closes the row menu', async () => {
+  await page.getByRole('button', { name: 'More for Team wiki' }).click();
+  assert.ok(await page.getByRole('menu').isVisible());
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('menu').count(), 0);
 });
 
 await test('Back on a form screen leaves without a stray submit', async () => {
@@ -261,7 +280,61 @@ await test('The current page shows Save, or Edit once saved', async () => {
   await app((a) => { a.tab = null; a.refresh(); });
 });
 
+await test('One-click Save files this page in the last folder, with Undo', async () => {
+  await app((a) => { a.tab = { url: 'https://quick.example.com/', title: 'Quick page' }; a.refresh(); });
+  await page.locator('.save-card button').click();
+  await waitText('Saved to ');
+  const d = await data();
+  const b = d.bookmarks.find((x) => x.url === 'https://quick.example.com/');
+  assert.ok(b);
+  assert.equal(b.folderId, d.prefs.lastFolderId);
+  await waitText('Saved in ');
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await settle();
+  assert.ok(!(await data()).bookmarks.some((x) => x.url === 'https://quick.example.com/'));
+  await app((a) => { a.tab = null; a.refresh(); });
+});
+
+await test('Search with no match offers Clear search', async () => {
+  await page.getByPlaceholder('Search your vault').fill('zzz nothing');
+  await waitText('No bookmarks match “zzz nothing”');
+  await button('Clear search').click();
+  assert.equal(await page.locator('.row').count(), 3);
+});
+
+await test('Keyboard: search starts focused, Enter opens, Shift+Enter uses incognito', async () => {
+  await open();
+  await page.evaluate(() => {
+    window.calls = [];
+    chrome.tabs.create = async (o) => (window.calls.push(['tab', o]), {});
+    chrome.extension.isAllowedIncognitoAccess = async () => true;
+    chrome.windows.getAll = async () => [{ id: 1, incognito: false }];
+    chrome.windows.create = async (o) => (window.calls.push(['window', o]), { id: 99 });
+  });
+  assert.ok(await page.evaluate(() => document.activeElement?.type === 'search'));
+  await page.keyboard.type('wiki');
+  await page.keyboard.press('Enter');
+  await settle();
+  await page.keyboard.press('Shift+Enter');
+  await settle();
+  assert.deepEqual(await page.evaluate(() => window.calls), [
+    ['tab', { url: 'https://www.notion.so/team' }],
+    ['window', { url: 'https://www.notion.so/team', incognito: true }]
+  ]);
+});
+
+await test('Keyboard: arrow keys move the highlight', async () => {
+  await page.getByPlaceholder('Search your vault').fill('');
+  await page.getByPlaceholder('Search your vault').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('.row.active').count(), 1);
+  assert.equal(await page.locator('.row').nth(1).getAttribute('class'), 'row active');
+  await open();
+});
+
 await test('Normal mode opens a normal tab and counts the visit', async () => {
+  const before = (await data()).bookmarks.find((x) => x.title === 'Team wiki').visits || 0;
   await page.evaluate(() => {
     window.calls = [];
     window.realCreate = chrome.tabs.create;
@@ -271,7 +344,7 @@ await test('Normal mode opens a normal tab and counts the visit', async () => {
   await settle();
   assert.deepEqual(await page.evaluate(() => window.calls), [['tab', { url: 'https://www.notion.so/team' }]]);
   const b = (await data()).bookmarks.find((x) => x.title === 'Team wiki');
-  assert.equal(b.visits, 1);
+  assert.equal(b.visits, before + 1);
   await page.evaluate(() => { chrome.tabs.create = window.realCreate; });
 });
 
@@ -341,11 +414,16 @@ await test('Notes: list groups by folder and search works', async () => {
   assert.equal(await page.locator('.note-card').count(), 1);
 });
 
-await test('Notes: delete needs two clicks', async () => {
+await test('Notes: delete with Undo', async () => {
   await page.locator('.note-card').first().click();
   await page.getByRole('button', { name: 'Delete note' }).click();
+  await page.waitForSelector('.groups');
+  assert.equal((await data()).notes.length, 0);
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await settle();
   assert.equal((await data()).notes.length, 1);
-  await page.getByRole('button', { name: 'Click again to delete' }).click();
+  await page.locator('.note-card').first().click();
+  await page.getByRole('button', { name: 'Delete note' }).click();
   await page.waitForSelector('.groups');
   assert.equal((await data()).notes.length, 0);
   await page.getByPlaceholder('Search notes').fill('');
@@ -359,7 +437,7 @@ await test('Stored data never contains titles, addresses or the passphrase', asy
 await test('Wrong passphrase shows an error and counts down tries', async () => {
   await lock();
   for (let i = 0; i < 2; i++) await unlock('wrong passphrase');
-  await waitText("That passphrase isn't right. 3 tries left");
+  await waitText("That passphrase didn’t work. 3 tries left");
 });
 
 await test('Five wrong tries start a wait and disable the field', async () => {
@@ -383,16 +461,16 @@ await test('Theme: Dark, Light and System', async () => {
   await app((a) => a.go('settings'));
   await page.getByRole('radio', { name: 'Dark' }).click();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(23, 25, 30)');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(22, 21, 43)');
   await open();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
   await app((a) => a.go('settings'));
   await page.getByRole('radio', { name: 'Light' }).click();
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(255, 255, 255)');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(255, 255, 254)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.getByRole('radio', { name: 'System' }).click();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined);
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(23, 25, 30)');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('app')).backgroundColor), 'rgb(22, 21, 43)');
   await page.emulateMedia({ colorScheme: 'light' });
 });
 
@@ -402,7 +480,7 @@ await test('Auto-lock: an idle session locks on next open', async () => {
     await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 6 * 60_000 } });
   });
   await open();
-  await waitText('Tuckmark is locked');
+  await waitText('Enter your passphrase to open');
   await unlock(REAL);
 });
 
@@ -413,7 +491,7 @@ await test('Auto-lock: the background timer locks an idle vault', async () => {
   });
   await page.waitForFunction(async () => !(await chrome.storage.session.get('unlocked')).unlocked, null, { timeout: 75_000, polling: 2000 });
   await open();
-  await waitText('Tuckmark is locked');
+  await waitText('Enter your passphrase to open');
   await unlock(REAL);
 });
 
@@ -446,7 +524,7 @@ await test('Change passphrase: old stops working, new works', async () => {
   await page.waitForSelector('.section', { timeout: 15000 });
   await lock();
   await unlock(REAL);
-  await waitText("isn't right");
+  await waitText('didn’t work');
   await unlock(NEXT);
   await page.waitForSelector('.tabs');
 });
@@ -473,7 +551,7 @@ await test('New recovery code needs two clicks and replaces the old one', async 
   await waitText('Click again to replace');
   await page.getByRole('button', { name: /Get a new recovery code/ }).click();
   await page.waitForSelector('.code');
-  const fresh = await page.locator('.code').innerText();
+  const fresh = await page.locator('.slip-code').innerText();
   assert.notEqual(fresh, recoveryCode);
   await page.locator('#saved').check();
   await button('Done').click();
@@ -531,7 +609,7 @@ await test('Decoy passphrase opens the decoy vault with no private mark', async 
 await test('Wrong passphrase still shows an error with the decoy on', async () => {
   await lock();
   await unlock('maple river window');
-  await waitText("isn't right");
+  await waitText('didn’t work');
 });
 
 await test('Real passphrase opens the real vault with the private mark', async () => {
@@ -588,7 +666,7 @@ await test('Decoy can be turned off', async () => {
   await page.waitForSelector('.section');
   await lock();
   await unlock(DECOY);
-  await waitText("isn't right");
+  await waitText('didn’t work');
   await unlock(REAL);
   await page.waitForSelector('.tabs');
 });
@@ -612,7 +690,7 @@ await test('A synced vault opens on a fresh install', async () => {
   });
   await page.evaluate((s) => chrome.storage.sync.set(s), synced);
   await open();
-  await waitText('Tuckmark is locked');
+  await waitText('Enter your passphrase to open');
   await unlock(REAL);
   await page.waitForSelector('.tabs');
   assert.equal((await data()).bookmarks.length, 3);
@@ -695,7 +773,7 @@ await test('Right-click save while locked asks for the passphrase first', async 
   await lock();
   await page.evaluate(() => chrome.storage.session.set({ pendingSave: { url: 'https://example.net/two', title: 'Second article' } }));
   await open();
-  await waitText('Tuckmark is locked');
+  await waitText('Enter your passphrase to open');
   await unlock(NEXT);
   await waitText('Save page');
   assert.equal(await page.getByLabel('Name').inputValue(), 'Second article');

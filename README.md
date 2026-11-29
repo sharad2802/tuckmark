@@ -11,14 +11,14 @@
 
 <p align="center">
   <a href="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml/badge.svg"></a>
-  <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-0F6E56">
-  <img alt="AES-256-GCM" src="https://img.shields.io/badge/encryption-AES--256--GCM-0F6E56">
-  <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-534AB7">
-  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-534AB7">
+  <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-272343">
+  <img alt="AES-256-GCM" src="https://img.shields.io/badge/encryption-AES--256--GCM-272343">
+  <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-272343">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-272343">
 </p>
 
 <p align="center">
-  <img src="docs/hero.png" alt="Tuckmark library in day mode, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
+  <img src="docs/hero.png" alt="Tuckmark library in day mode with one-click Save, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
 </p>
 
 ---
@@ -35,25 +35,28 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 | --- | --- |
 | **Passphrase lock** | AES-256-GCM encryption. Your passphrase is stretched with PBKDF2 (600,000 rounds) and never stored |
 | **Recovery code** | A 20-character code that gets you back in if you forget your passphrase. Copy, download, print, or send it to Gmail or Google Keep |
-| **Folders** | Saving a page asks which folder to use, remembers the last one, and lets you make a new folder on the spot |
+| **One-click save** | Press **Save** and the page goes into the folder you used last. The message that follows offers **Change** and **Undo** |
+| **Folders** | Pick a folder when you want to, and make a new one on the spot |
+| **Keyboard first** | The search box is ready as soon as you unlock. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Shift</kbd>+<kbd>Enter</kbd> opens in the other mode, <kbd>/</kbd> jumps back to search |
 | **Normal / Incognito switch** | Choose where links open. Inside an incognito window, links stay there and visits aren't recorded |
 | **Encrypted notes** | Write notes with checklists and links, grouped by the same folders as your bookmarks |
 | **Decoy passphrase** | Optional. A second passphrase opens a separate, harmless vault, for when someone makes you unlock |
 | **Private mark** | A coloured dot that only your real vault shows, so you always know which one you're in |
-| **Sync and backup** | Encrypted sync through your Google account, and encrypted `.vault` backup files you can restore or merge |
+| **Sync and backup** | Optional encrypted sync through your Google account, chosen during setup. Changes from two computers merge item by item. Encrypted `.vault` backups you can restore or merge |
+| **Undo** | Deleting a bookmark or note happens straight away, with **Undo** if you change your mind |
 | **Auto-lock** | Locks after 5, 15, 30 or 60 minutes of inactivity, and always when Chrome closes |
 | **Day and night** | Follows your system theme, or pick Light or Dark yourself |
 | **Quick access** | Right-click any page and choose **Save to Tuckmark**, or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> (<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd> on Mac) |
 
 ## Screenshots
 
-**Getting started:** create a passphrase, save your recovery code, unlock.
+**Getting started:** create a passphrase and choose whether to sync, save your recovery code, unlock.
 
-<img src="docs/get-started.png" alt="Create passphrase screen with strength meter, recovery code screen with save options, and the lock screen">
+<img src="docs/get-started.png" alt="Create passphrase screen with strength meter and the Chrome sync choice, the recovery code shown as a key slip with save options, and the lock screen">
 
-**Saving and opening:** pick a folder or make a new one, then open links normally or in incognito.
+**Saving and opening:** save in one click with **Change** and **Undo**, use the **⋯** menu on any bookmark, or search and open from the keyboard.
 
-<img src="docs/save-and-open.png" alt="Save page screen with folder list, new folder being created, and the library with the Incognito switch on">
+<img src="docs/save-and-open.png" alt="Saved to Reading message with Change and Undo, the bookmark menu with Open in incognito, Edit or move and Delete, and a keyboard search with the first result highlighted">
 
 **Notes and settings**
 
@@ -81,25 +84,29 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 ### First run
 1. Click the Tuckmark icon.
 2. Choose a passphrase. Four random words, like `maple river window ninety`, are easy to remember and hard to guess.
-3. Save your recovery code: copy it, download it, print it, or keep it in a password manager. Tick the box and open your vault.
+3. Tick **Keep an encrypted copy in Chrome sync** if you want your vault on your other computers. Leave it off to keep everything on this device. You can change it later in Settings.
+4. Save your recovery code: copy it, download it, print it, or keep it in a password manager. Tick the box and open your vault.
 
 ### Save a page
-- Click the icon and press **Save** on the current page, or right-click anywhere on a page and choose **Save to Tuckmark**.
-- Pick a folder. The folder you used last is already selected. Tap **New folder** to make one as you save.
+- Click the icon and press **Save** on the current page. It goes into the folder you used last, and the message at the top offers **Change** (pick another folder or rename it) and **Undo**.
+- Or right-click anywhere on a page and choose **Save to Tuckmark** to pick the folder and name first. **New folder** makes one as you save.
 
 ### Open a link
 - Set the switch at the top to **Normal** or **Incognito**, then click any bookmark.
+- Or use the keyboard: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd>, type your passphrase and <kbd>Enter</kbd>, type a few letters of the bookmark and <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> opens it in the other mode.
 - In an incognito window the switch is locked to Incognito, and links open right there.
-- Use the **⋯** button on a bookmark to rename it, move it to another folder, or delete it.
+- The **⋯** button on a bookmark opens it in the other mode, lets you edit or move it, or deletes it, with **Undo**.
 
 ### Notes
 - Open the **Notes** tab and press **New note**. Notes save automatically as you type.
 - Choose the folder from the menu at the top. Use the toolbar for bold, italic, checklists and links.
+- For longer writing, press **Open in a tab**. Deleting a note offers **Undo**.
 
 ### Lock, back up and restore
 - Press the lock icon to lock straight away, or let auto-lock do it.
 - **Settings → Export backup** downloads an encrypted `.vault` file.
-- **Settings → Restore** opens a tab where you pick a `.vault` file, enter the passphrase it was made with, and choose **Merge** or **Replace**.
+- **Settings → Restore** opens a tab where you pick a `.vault` file, enter the passphrase it was made with, and choose **Merge** or **Replace**. Only web addresses are restored.
+- The footer always shows the sync status: **Synced**, **On this device only**, **Sync paused**, or **Sync full** when the vault is too big for Chrome sync. Click it to open Settings.
 
 ### Decoy passphrase (optional)
 1. **Settings → Decoy passphrase**. Enter your real passphrase, then a different decoy passphrase twice.
@@ -118,6 +125,7 @@ On the lock screen, choose **Use recovery code**, enter the code, and set a new 
 - Data is padded to fixed sizes before encryption, so the stored size gives little away about how much you've saved.
 - Storage always holds two vault slots of equal size. Without a decoy, the second one is random data, so nobody can tell from the stored data whether a decoy exists.
 - While unlocked, the key lives only in Chrome's memory-only session storage, which is cleared when Chrome closes.
+- With sync on, each save first merges changes from your other computers. The newest passphrase and recovery code always win, so an out-of-date computer can't bring back an old one.
 - The extension asks for four permissions: `storage`, `contextMenus`, `activeTab` and `alarms`. It never reads your browsing history or your Chrome bookmarks.
 
 Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected is in [PRIVACY.md](PRIVACY.md).
@@ -128,11 +136,11 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 
 ```sh
 npm install          # once, for the browser tests
-npm test             # 17 vault and encryption tests, run in Node in a few seconds
-npm run test:e2e     # 69 end-to-end tests that drive the real extension in Chrome
+npm test             # 18 vault and encryption tests, run in Node in a few seconds
+npm run test:e2e     # 75 end-to-end tests that drive the real extension in Chrome
 ```
 
-The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup, recovery codes (copy, download, print, Gmail, Keep), saving and editing bookmarks, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), and right-click saving. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), and right-click saving. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
 The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 
@@ -144,7 +152,7 @@ Use these after loading the extension unpacked:
 | --- | --- | --- |
 | 1 | Create a vault with `1234` | "Use at least 10 characters" and no vault created |
 | 2 | Continue past the recovery code without ticking the box | "Save the code first, then tick the box" |
-| 3 | Save a page into a new folder called `Recipes` | The bookmark appears under a new **Recipes** chip |
+| 3 | Press **Save** on the current page, then **Undo** | "Saved to …" appears, then the bookmark is gone again |
 | 4 | Switch to **Incognito** and click a bookmark | It opens in an incognito window, if **Allow in Incognito** is on |
 | 5 | Open the popup inside an incognito window | The switch is locked to Incognito and the footer says visits aren't recorded |
 | 6 | Enter a wrong passphrase five times | A 5-minute countdown, with the field disabled |

@@ -39,6 +39,7 @@ const SYNC_TEXT = {
   ok: 'Encrypted copy in your Google account',
   full: 'Your vault is too big for Chrome sync. Export backups instead.',
   error: "Couldn't sync. It will try again on the next change.",
+  pending: 'Merging changes from another computer on your next save.',
   off: 'Only on this device'
 };
 
@@ -331,8 +332,12 @@ export function restore(app) {
     if (mode.value === 'merge') {
       vault.merge(app.data, incoming);
     } else {
+      for (const kind of ['folders', 'bookmarks', 'notes']) {
+        const keep = new Set(incoming[kind].map((x) => x.id));
+        for (const x of app.data[kind]) if (!keep.has(x.id)) vault.remove(app.data, kind, x.id);
+      }
       app.data.folders = incoming.folders;
-      app.data.bookmarks = incoming.bookmarks;
+      app.data.bookmarks = incoming.bookmarks.filter((b) => vault.isWebUrl(b.url));
       app.data.notes = incoming.notes;
     }
     await app.persist();

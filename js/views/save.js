@@ -1,6 +1,6 @@
 import { h, icon, header, field, showError, SAVE_FAILED } from '../ui.js';
 import { uid } from '../defaults.js';
-import * as vault from '../vault.js';
+import { removeBookmark } from './library.js';
 
 export function addFolder(app, name) {
   const clean = name.trim().slice(0, 40);
@@ -26,7 +26,6 @@ export function save(app) {
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' });
   const draftId = uid();
-  let confirmDelete = false;
 
   function draw() {
     const count = (id) => app.data.bookmarks.filter((b) => b.folderId === id).length;
@@ -109,22 +108,8 @@ export function save(app) {
   }
 
   async function remove() {
-    if (!confirmDelete) {
-      confirmDelete = true;
-      deleteBtn.textContent = 'Click again to delete';
-      return;
-    }
-    vault.remove(app.data, 'bookmarks', editing.id);
-    try {
-      await app.persist();
-    } catch {
-      delete app.data.deleted[editing.id];
-      app.data.bookmarks.push(editing);
-      showError(error, SAVE_FAILED);
-      return;
-    }
-    app.toast('Bookmark deleted');
     app.go('library');
+    await removeBookmark(app, editing);
   }
 
   const deleteBtn = editing && h('button', { type: 'button', class: 'btn danger-text', onClick: remove }, icon('trash', 15), 'Delete');

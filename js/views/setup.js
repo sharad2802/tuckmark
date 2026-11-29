@@ -36,6 +36,7 @@ export function setup(app) {
   const confirm = passwordInput({ autocomplete: 'new-password' });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Continue');
+  const sync = h('input', { type: 'checkbox', id: 'sync' });
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -43,7 +44,8 @@ export function setup(app) {
     if (error.textContent) return;
     submit.disabled = true;
     submit.textContent = 'Creating your vault…';
-    const { code, ctx, data } = await vault.create(pass.input.value);
+    const { code, ctx, data } = await vault.create(pass.input.value, { sync: sync.checked });
+    app.settings = await vault.getSettings();
     await session.start(ctx);
     app.ctx = ctx;
     app.data = data;
@@ -52,13 +54,18 @@ export function setup(app) {
 
   return h('form', { class: 'page padded', onSubmit },
     steps(1),
-    h('div', { class: 'badge' }, icon('lock', 24)),
     h('div', { class: 'intro' },
       h('h2', null, 'Create your vault'),
       h('p', { class: 'muted' }, "Your passphrase encrypts every bookmark and note. Nobody can see it or reset it, so pick one you'll remember.")
     ),
     field('Passphrase', pass.wrap, meter(pass.input)),
     field('Confirm passphrase', confirm.wrap),
+    h('label', { class: 'check boxed' }, sync,
+      h('span', null,
+        h('span', { class: 'block' }, 'Keep an encrypted copy in Chrome sync'),
+        h('small', { class: 'muted block' }, 'Restores your vault on another computer. Off keeps it on this device only. You can change it later')
+      )
+    ),
     error,
     h('span', { class: 'grow' }),
     submit
@@ -122,20 +129,27 @@ export function recovery(app) {
     else app.enter(app.ctx, app.data);
   }
 
-  return h('form', { class: 'page padded', onSubmit: finish },
+  return h('form', { class: 'page padded tight', onSubmit: finish },
     from === 'setup' ? steps(2) : null,
     h('div', { class: 'intro' },
       h('h2', null, from === 'setup' ? 'Save your recovery code' : 'Your new recovery code'),
       h('p', { class: 'muted' }, 'If you forget your passphrase, this code is the only way back in.',
         from === 'settings' ? ' Your old code no longer works.' : '')
     ),
-    h('div', { class: 'code' }, code),
+    h('div', { class: 'code' },
+      h('div', { class: 'slip-head' },
+        h('span', null, icon('key', 14), 'Recovery code'),
+        h('span', null, `Tuckmark · ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`)
+      ),
+      h('div', { class: 'slip-code' }, code),
+      h('div', { class: 'slip-foot' }, 'Keep it offline, away from your passphrase')
+    ),
     h('small', { class: 'muted' }, 'Save it to'),
     h('div', { class: 'targets' },
       targets.map((t) => h('button', { type: 'button', class: 'target', onClick: t.run }, icon(t.icon, 18), t.label))
     ),
     h('div', { class: 'warn' }, icon('warn', 16),
-      h('span', null, 'Email and notes apps keep a readable copy. Anyone who gets into that account could open your vault. Paper or a password manager is safest.')
+      h('span', null, 'Email and notes apps keep a readable copy. Paper or a password manager is safest.')
     ),
     h('label', { class: 'check' }, saved, "I've saved my recovery code"),
     error,
