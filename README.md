@@ -137,7 +137,7 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 ```sh
 npm install          # once, for the browser tests
 npm test             # 18 vault and encryption tests, run in Node in a few seconds
-npm run test:e2e     # 75 end-to-end tests that drive the real extension in Chrome
+npm run test:e2e     # 77 end-to-end tests that drive the real extension in Chrome
 ```
 
 The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), and right-click saving. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.

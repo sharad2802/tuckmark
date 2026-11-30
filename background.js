@@ -34,12 +34,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.alarms.onAlarm.addListener(async ({ name }) => {
   if (name !== 'auto-lock') return;
   await flushSync();
-  const [{ settings }, { unlocked }] = await Promise.all([
+  const [{ settings }, { unlocked, activity }] = await Promise.all([
     chrome.storage.local.get('settings'),
-    chrome.storage.session.get('unlocked')
+    chrome.storage.session.get(['unlocked', 'activity'])
   ]);
   const minutes = settings?.autoLock ?? 5;
-  if (unlocked && minutes > 0 && Date.now() - unlocked.at > minutes * 60_000) {
-    await chrome.storage.session.remove('unlocked');
+  const last = activity || unlocked?.at || 0;
+  if (unlocked && minutes > 0 && Date.now() - last > minutes * 60_000) {
+    await chrome.storage.session.remove(['unlocked', 'activity']);
   }
 });

@@ -53,9 +53,9 @@ export const app = {
   },
 
   async lock() {
-    await session.end();
     this.ctx = null;
     this.data = null;
+    await session.end();
     this.go('unlock');
   },
 
@@ -172,6 +172,13 @@ async function start() {
 
 window.addEventListener('pagehide', () => vault.flushSync());
 window.addEventListener('unhandledrejection', () => app.toast('Something went wrong. Your last change may not be saved.'));
+
+session.onEnded(() => {
+  if (!app.ctx) return;
+  app.ctx = null;
+  app.data = null;
+  app.go('unlock');
+});
 
 document.addEventListener('pointerdown', () => app.ctx && session.touch());
 document.addEventListener('keydown', () => app.ctx && session.touch());

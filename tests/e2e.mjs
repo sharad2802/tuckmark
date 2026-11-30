@@ -477,7 +477,8 @@ await test('Theme: Dark, Light and System', async () => {
 await test('Auto-lock: an idle session locks on next open', async () => {
   await page.evaluate(async () => {
     const { unlocked } = await chrome.storage.session.get('unlocked');
-    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 6 * 60_000 } });
+    const at = Date.now() - 6 * 60_000;
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at }, activity: at });
   });
   await open();
   await waitText('Enter your passphrase to open');
@@ -487,11 +488,35 @@ await test('Auto-lock: an idle session locks on next open', async () => {
 await test('Auto-lock: the background timer locks an idle vault', async () => {
   await page.evaluate(async () => {
     const { unlocked } = await chrome.storage.session.get('unlocked');
-    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 6 * 60_000 } });
+    const at = Date.now() - 6 * 60_000;
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at }, activity: at });
   });
   await page.waitForFunction(async () => !(await chrome.storage.session.get('unlocked')).unlocked, null, { timeout: 75_000, polling: 2000 });
   await open();
   await waitText('Enter your passphrase to open');
+  await unlock(REAL);
+});
+
+await test('Lock now with a real click locks, every time', async () => {
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole('button', { name: 'Lock now' }).click();
+    await waitText('Enter your passphrase to open');
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(async () => Boolean((await chrome.storage.session.get('unlocked')).unlocked)), false, `round ${i}: key still stored`);
+    await open();
+    await waitText('Enter your passphrase to open');
+    await unlock(REAL);
+  }
+});
+
+await test('Locking in one window locks an open Tuckmark tab too', async () => {
+  const other = await context.newPage();
+  await other.goto(`chrome-extension://${id}/popup.html?tab&view=notes`);
+  await other.waitForSelector('.groups');
+  await page.getByRole('button', { name: 'Lock now' }).click();
+  await other.waitForSelector('text=Enter your passphrase to open', { timeout: 2000 });
+  assert.equal(await other.locator('.groups, .list').count(), 0);
+  await other.close();
   await unlock(REAL);
 });
 
@@ -500,7 +525,8 @@ await test('Auto-lock "When Chrome closes" never times out', async () => {
   await page.locator('#auto-lock').selectOption('0');
   await page.evaluate(async () => {
     const { unlocked } = await chrome.storage.session.get('unlocked');
-    await chrome.storage.session.set({ unlocked: { ...unlocked, at: Date.now() - 600 * 60_000 } });
+    const at = Date.now() - 600 * 60_000;
+    await chrome.storage.session.set({ unlocked: { ...unlocked, at }, activity: at });
   });
   await open();
   await page.waitForSelector('.tabs');
