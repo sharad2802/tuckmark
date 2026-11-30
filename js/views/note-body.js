@@ -46,7 +46,6 @@ export function noteBody(text, onChange) {
   let focused = null;
   const el = h('div', { class: 'note-body' });
 
-  const grow = (area) => { area.style.height = 'auto'; area.style.height = `${area.scrollHeight}px`; };
   const emit = () => onChange(serialize(blocks));
 
   function focusBlock(i, at = 'end') {
@@ -63,7 +62,6 @@ export function noteBody(text, onChange) {
       n = b.type === 'number' ? n + 1 : 0;
       return b.type === 'text' ? textBlock(b, i) : itemRow(b, i, n);
     }));
-    el.querySelectorAll('textarea').forEach(grow);
     if (focus) focusBlock(...focus);
   }
 
@@ -73,7 +71,7 @@ export function noteBody(text, onChange) {
       placeholder: blocks.length === 1 ? 'Write something…' : ''
     });
     area.value = b.text;
-    area.addEventListener('input', () => { b.text = area.value; grow(area); emit(); });
+    area.addEventListener('input', () => { b.text = area.value; emit(); });
     area.addEventListener('focus', () => { focused = { i, field: area }; });
     return area;
   }

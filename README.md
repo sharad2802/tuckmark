@@ -63,7 +63,7 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 
 **Notes and settings**
 
-<img src="docs/screenshots/notes-and-settings.png" alt="Notes grouped by folder, the note editor, and the settings screen">
+<img src="docs/screenshots/notes-and-settings.png" alt="Notes grouped by folder, the note editor with bulleted, numbered and check lists, and the settings screen">
 
 **Fullscreen:** the whole library on one screen, as a list or as thumbnails.
 

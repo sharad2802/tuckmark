@@ -395,6 +395,9 @@ await test('Popup: Go fullscreen sits in the footer, not the header', async () =
   assert.equal(await page.locator('header .go-full').count(), 0);
   assert.equal(await page.locator('footer.foot').getByRole('button', { name: 'Go fullscreen' }).count(), 1);
   assert.equal(await page.locator('.logo svg .hole').count(), 1, 'keyhole ribbon logo');
+  const foot = await page.locator('footer.foot').boundingBox();
+  const timer = await page.locator('footer.foot > span').last().boundingBox();
+  assert.ok(timer.x + timer.width <= foot.x + foot.width - 8, 'the lock timer is not cut off');
 });
 
 await test('Sort: Name A–Z and Z–A, remembered between opens', async () => {
@@ -506,6 +509,14 @@ await test('Notes: bulleted and numbered lists', async () => {
   assert.match((await data()).notes[0].body, /- \[x\] Book tickets\n- Pack\n- Charger\n1\. Days\n2\. Old Goa$/);
   assert.deepEqual(await page.locator('.list-item.number .item-mark').allInnerTexts(), ['1.', '2.']);
   assert.match(await page.locator('footer.foot').innerText(), /1 of 2 done/, 'lists are not counted as checklist items');
+});
+
+await test('Notes: text before a list shows all its lines when the note opens', async () => {
+  await page.getByLabel('Note', { exact: true }).fill('Goals\nfor the quarter');
+  await settle(800);
+  await app((a) => a.go('noteEdit', { id: a.data.notes[0].id }));
+  const box = await page.getByLabel('Note', { exact: true }).boundingBox();
+  assert.ok(box.height >= 44, `height ${box.height}`);
 });
 
 await test('Notes: each note keeps its own font', async () => {

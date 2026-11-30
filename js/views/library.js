@@ -49,7 +49,8 @@ export function syncStatus(app) {
   Promise.all([vault.getSettings(), vault.syncState()]).then(([settings, state]) => {
     const [ic, text, warn] = SYNC[settings.sync ? state : 'off'] || SYNC.ok;
     el.classList.toggle('warn', Boolean(warn));
-    el.replaceChildren(icon(ic, 14), text);
+    el.replaceChildren(icon(ic, 14), h('span', { class: 'ellipsis' }, text));
+    el.title = text;
   });
   return el;
 }
