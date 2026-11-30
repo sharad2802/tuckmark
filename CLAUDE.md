@@ -5,6 +5,7 @@
 - New features and layout changes go on the design canvas first, for review, before they're built.
 - Run `npm test` and `npm run test:e2e` before pushing.
 - Never push to `main`. Put every change on a new branch and open a pull request; Sharad reviews and merges it.
+- When a README image changes, give it a new file name with the next version (`hero.png` → `hero-v2.png` → `hero-v3.png`), remove the old file and point the README at the new one, so no cached copy of the old image is shown.
 
 ## graphify
 
