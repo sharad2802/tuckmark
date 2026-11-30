@@ -44,7 +44,7 @@ export const app = {
   enter(ctx, data) {
     this.ctx = ctx;
     this.data = data;
-    this.mode = this.win.incognito ? 'incognito' : data.prefs.rememberMode ? data.prefs.openMode : 'normal';
+    this.mode = this.win.incognito || params.has('incognito') ? 'incognito' : data.prefs.rememberMode ? data.prefs.openMode : 'normal';
     if (this.pending) {
       const { url, title } = this.pending;
       this.pending = null;
@@ -64,7 +64,7 @@ export const app = {
 
   async setMode(mode) {
     this.mode = mode;
-    if (this.data.prefs.rememberMode && !this.win.incognito) {
+    if (this.data.prefs.rememberMode && !this.win.incognito && !params.has('incognito')) {
       this.data.prefs.openMode = mode;
       await this.persist();
     }
@@ -113,7 +113,8 @@ export const app = {
   },
 
   async goFullscreen() {
-    await chrome.windows.create({ url: chrome.runtime.getURL('popup.html?tab&full'), state: 'fullscreen' });
+    const from = this.win.incognito ? '&incognito' : '';
+    await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab&full${from}`), state: 'fullscreen' });
     window.close();
   },
 

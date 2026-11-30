@@ -971,6 +971,18 @@ await test('Fullscreen: with page images off, nothing is loaded from websites', 
   await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: true }); a.refresh(); });
 });
 
+await test('Fullscreen from an incognito window opens links in incognito, without changing your default', async () => {
+  const before = await app((a) => a.data.prefs.openMode);
+  await page.goto(`chrome-extension://${id}/popup.html?tab&full&incognito`);
+  await page.waitForSelector('.fs-table');
+  assert.equal(await app((a) => a.mode), 'incognito');
+  assert.equal(await page.getByRole('radio', { name: 'Incognito' }).getAttribute('aria-checked'), 'true');
+  await app((a) => a.setMode('normal'));
+  assert.equal(await app((a) => a.data.prefs.openMode), before);
+  await page.goto(`chrome-extension://${id}/popup.html?tab&full`);
+  await page.waitForSelector('.fs-table');
+});
+
 await test('Fullscreen: locking elsewhere locks the fullscreen window', async () => {
   const full = page;
   const popup = await context.newPage();

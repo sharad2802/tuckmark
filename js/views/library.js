@@ -24,7 +24,7 @@ export function brandBar(app) {
     h('h1', { class: 'bar-title' }, 'Tuckmark'),
     incognito && h('span', { class: 'pill violet' }, 'Incognito window'),
     h('span', { class: 'grow' }),
-    !app.win.incognito && h('button', { type: 'button', class: 'btn small go-full', onClick: () => app.goFullscreen() }, icon('expand', 14), 'Go fullscreen'),
+    h('button', { type: 'button', class: 'btn small go-full', onClick: () => app.goFullscreen() }, icon('expand', 14), 'Go fullscreen'),
     h('button', { class: 'icon-btn', 'aria-label': 'Lock now', title: 'Lock now', onClick: () => app.lock() }, icon('lock')),
     h('button', { class: 'icon-btn', 'aria-label': 'Settings', title: 'Settings', onClick: () => app.go('settings') }, icon('settings'))
   );
