@@ -123,6 +123,7 @@ export function recovery(app) {
     e.preventDefault();
     if (!saved.checked) {
       error.textContent = 'Save the code first, then tick the box.';
+      e.currentTarget.scrollTop = e.currentTarget.scrollHeight;
       return;
     }
     if (from === 'settings') app.go('settings');
@@ -154,6 +155,6 @@ export function recovery(app) {
     h('label', { class: 'check' }, saved, "I've saved my recovery code"),
     error,
     h('span', { class: 'grow' }),
-    h('button', { class: 'btn primary', type: 'submit' }, from === 'settings' ? 'Done' : 'Open my vault')
+    h('button', { class: 'btn primary sticky-submit', type: 'submit' }, from === 'settings' ? 'Done' : 'Open my vault')
   );
 }

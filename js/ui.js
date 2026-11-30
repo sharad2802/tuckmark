@@ -1,6 +1,7 @@
 const SVG = 'http://www.w3.org/2000/svg';
 
 const PATHS = {
+  dot: '<circle cx="12" cy="12" r="3"/>',
   rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   expand: '<path d="M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6"/>',

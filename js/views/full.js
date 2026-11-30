@@ -113,6 +113,7 @@ export function full(app) {
     body.className = view === 'grid' ? 'fs-grid' : 'fs-rows';
     body.setAttribute('role', view === 'grid' ? 'list' : 'rowgroup');
     table.classList.toggle('as-grid', view === 'grid');
+    table.classList.toggle('is-empty', !rows.length);
 
     if (!rows.length) {
       body.replaceChildren(h('div', { class: 'empty' },

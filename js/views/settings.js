@@ -220,14 +220,16 @@ export function decoy(app) {
   const checkMatch = h('li');
   const checkDiff = h('li');
 
-  const check = (el, ok, label) => {
-    el.className = ok ? 'ok' : '';
-    el.replaceChildren(icon(ok ? 'check' : 'warn', 14), label);
+  const check = (el, state, label) => {
+    el.className = state;
+    el.replaceChildren(icon({ ok: 'check', bad: 'warn' }[state] || 'dot', 14), label);
   };
   const refresh = () => {
     const a = first.input.value;
-    check(checkMatch, a && a === second.input.value, 'Passphrases match');
-    check(checkDiff, a.length >= 8 && current.input.value && !similar(a, current.input.value), 'Clearly different from your real passphrase');
+    const b = second.input.value;
+    const real = current.input.value;
+    check(checkMatch, !a || !b ? '' : a === b ? 'ok' : 'bad', 'Passphrases match');
+    check(checkDiff, a.length < 8 || !real ? '' : similar(a, real) ? 'bad' : 'ok', 'Clearly different from your real passphrase');
   };
   [current, first, second].forEach((p) => p.input.addEventListener('input', refresh));
   refresh();
@@ -301,7 +303,11 @@ function decoyManage(app) {
 }
 
 export function restore(app) {
-  const file = h('input', { type: 'file', accept: '.vault,application/json', class: 'file' });
+  const file = h('input', { type: 'file', accept: '.vault,application/json', class: 'sr-only' });
+  const fileName = h('span', { class: 'muted ellipsis' }, 'No file chosen');
+  file.addEventListener('change', () => { fileName.textContent = file.files[0]?.name || 'No file chosen'; });
+  const picker = h('div', { class: 'file-pick' },
+    h('button', { type: 'button', class: 'btn small', onClick: () => file.click() }, icon('upload', 16), 'Choose file'), fileName, file);
   const pass = passwordInput({ autocomplete: 'off' });
   const error = h('p', { class: 'error', role: 'alert' });
   const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Restore');
@@ -352,7 +358,7 @@ export function restore(app) {
   return h('form', { class: 'page', onSubmit },
     header('Restore backup', () => app.go('settings')),
     h('div', { class: 'body padded scroll' },
-      field('Backup file', file),
+      field('Backup file', picker),
       field('Backup passphrase', pass.wrap, h('small', { class: 'muted' }, 'The passphrase you had when this backup was made.')),
       h('small', { class: 'muted' }, 'When restoring'),
       choice,

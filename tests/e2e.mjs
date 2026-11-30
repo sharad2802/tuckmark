@@ -135,6 +135,10 @@ await test('Recovery screen needs the box ticked', async () => {
   await button('Open my vault').click();
   await waitText('Save the code first');
   assert.ok(await page.locator('.code').isVisible());
+  const box = await button('Open my vault').boundingBox();
+  assert.ok(box.y + box.height <= page.viewportSize().height, 'the button stays on screen after the error');
+  const msg = await page.getByText('Save the code first').boundingBox();
+  assert.ok(msg.y + msg.height <= box.y, 'the error is not hidden behind the button');
 });
 
 await test('Recovery code: Copy', async () => {
@@ -598,6 +602,7 @@ await test('New recovery code needs two clicks and replaces the old one', async 
 
 await test('Decoy: wrong real passphrase is refused', async () => {
   await app((a) => a.go('decoy'));
+  assert.equal(await page.locator('.checks li.bad').count(), 0, 'no warnings before typing');
   await passwords().nth(0).fill('not my passphrase');
   await passwords().nth(1).fill(DECOY);
   await passwords().nth(2).fill(DECOY);
@@ -609,6 +614,7 @@ await test('Decoy: a passphrase too close to the real one is refused', async () 
   await passwords().nth(0).fill(REAL);
   await passwords().nth(1).fill(REAL + '!');
   await passwords().nth(2).fill(REAL + '!');
+  assert.equal(await page.locator('.checks li.bad').count(), 1, 'too-similar shows as a warning');
   await button('Turn on decoy').click();
   await waitText('clearly different');
 });
@@ -755,6 +761,7 @@ await test('Restore rejects a wrong passphrase and a wrong file', async () => {
 
   await open('restore');
   await page.locator('input[type=file]').setInputFiles(backupPath);
+  assert.equal(await page.locator('.file-pick .ellipsis').innerText(), 'tuckmark-test.vault');
   await passwords().first().fill('wrong passphrase');
   await button('Restore').click();
   await waitText("doesn't open this backup", 15000);
@@ -905,6 +912,14 @@ await test('Fullscreen: the folder sidebar filters the list', async () => {
   assert.equal(await page.locator('.fs-rows .fs-row').count(), expected);
   assert.equal(await page.locator('.fs-title').innerText(), folder.name);
   await page.locator('.fs-folders .fs-side-item', { hasText: 'All bookmarks' }).click();
+});
+
+await test('Fullscreen: an empty folder shows no column headers', async () => {
+  await page.locator('input[type=search]').fill('nothing matches this');
+  assert.equal(await page.locator('.fs-header').isVisible(), false);
+  await page.locator('input[type=search]').fill('');
+  await page.locator('input[type=search]').dispatchEvent('input');
+  assert.equal(await page.locator('.fs-header').isVisible(), true);
 });
 
 await test('Fullscreen: rows show the site’s icon, or its address’s favicon', async () => {
