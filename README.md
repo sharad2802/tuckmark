@@ -107,6 +107,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Press **Go fullscreen** at the top of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
 - From an incognito window, links in the fullscreen library open in incognito, without changing your default. Chrome doesn't let extension pages run inside incognito windows, so the library itself opens in a normal window; it never adds anything to your history.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in your other Chrome window, so the library stays put.
+- Bookmarks and notes saved from another tab or the popup show up straight away, without reloading.
 - **List** / **Thumbnails** next to **Add bookmark** switches the view, and so does <kbd>V</kbd>. Tuckmark remembers your choice. In Thumbnails, the arrow keys move between cards.
 - Each card shows the page's image. Images much taller or narrower than the card are shown whole over a blurred copy, instead of being cropped. Pages saved before 1.2, or saved by right-clicking a link, show the site's icon instead. To add the image, open the page and click the Tuckmark button: it's filled in on its own.
 - Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown. Images load only for cards on screen.

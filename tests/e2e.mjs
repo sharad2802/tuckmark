@@ -971,6 +971,20 @@ await test('Fullscreen: with page images off, nothing is loaded from websites', 
   await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: true }); a.refresh(); });
 });
 
+await test('Fullscreen: a bookmark saved in another tab appears without a refresh', async () => {
+  const other = await context.newPage();
+  await other.goto(`chrome-extension://${id}/popup.html`);
+  await other.waitForSelector('.tabs');
+  await other.evaluate(async () => {
+    const { app } = await import('./js/app.js');
+    app.data.bookmarks.push({ id: 'live-1', title: 'Saved elsewhere', url: 'https://live.example.com/', folderId: app.data.folders[0].id, createdAt: Date.now() });
+    await app.persist();
+  });
+  await other.close();
+  await page.locator('.fs-rows .fs-row', { hasText: 'Saved elsewhere' }).waitFor({ timeout: 3000 });
+  await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.id !== 'live-1'); await a.persist(); a.refresh(); });
+});
+
 await test('Fullscreen from an incognito window opens links in incognito, without changing your default', async () => {
   const before = await app((a) => a.data.prefs.openMode);
   await page.goto(`chrome-extension://${id}/popup.html?tab&full&incognito`);

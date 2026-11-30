@@ -215,6 +215,15 @@ session.onEnded(() => {
   app.go('unlock');
 });
 
+const LIVE_VIEWS = ['library', 'full', 'notes'];
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local' || !changes.record?.newValue || !app.ctx || !LIVE_VIEWS.includes(app.view)) return;
+  const data = await vault.load(app.ctx).catch(() => null);
+  if (!data || !app.ctx || JSON.stringify(data) === JSON.stringify(app.data)) return;
+  app.data = data;
+  app.refresh();
+});
+
 document.addEventListener('pointerdown', () => app.ctx && session.touch());
 document.addEventListener('keydown', () => app.ctx && session.touch());
 
