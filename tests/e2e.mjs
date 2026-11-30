@@ -375,6 +375,14 @@ await test('Turning off "remember" resets to Normal', async () => {
   await app((a) => a.go('library'));
 });
 
+await test('Popup: the open-mode switch sits in the tab row, and key hints show only while searching', async () => {
+  assert.equal(await page.locator('.tabs .seg').count(), 1);
+  assert.equal(await page.locator('.keys').isVisible(), false);
+  await page.locator('input[type=search]').fill('a');
+  assert.equal(await page.locator('.keys').isVisible(), true);
+  await page.locator('input[type=search]').fill('');
+});
+
 await test('Notes: an empty note is not saved', async () => {
   await page.getByRole('button', { name: 'Notes', exact: true }).click();
   await button('New note').click();
@@ -398,6 +406,17 @@ await test('Notes: toolbar adds a checklist item', async () => {
   await page.getByRole('button', { name: 'Checklist' }).click();
   await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
   assert.match((await data()).notes[0].body, /- \[ \] /);
+});
+
+await test('Notes: checklist items are real checkboxes', async () => {
+  const last = page.getByLabel('Checklist item').last();
+  await last.press('End');
+  await last.press('Enter');
+  await page.getByLabel('Checklist item').last().fill('Book tickets');
+  await page.getByRole('checkbox').last().check();
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  assert.match((await data()).notes[0].body, /- \[ \] Launch onboarding\n- \[x\] Book tickets$/);
+  assert.match(await page.locator('footer.foot').innerText(), /1 of 2 done/);
 });
 
 await test('Notes: move to a new folder from the editor', async () => {
@@ -1026,6 +1045,47 @@ await test('Fullscreen from an incognito window opens links in incognito, withou
   await page.waitForSelector('.fs-table');
 });
 
+await test('Fullscreen: Settings and Add bookmark open inside the sidebar layout', async () => {
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Settings' }).click();
+  await page.waitForSelector('.fs-pane .section');
+  assert.equal(await page.locator('.fs-side').count(), 1);
+  assert.equal(await page.locator('.fs-pane').getByRole('button', { name: 'Back', exact: true }).count(), 0);
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Bookmarks' }).click();
+  await button('Add bookmark').click();
+  await page.waitForSelector('.fs-pane form');
+  assert.equal(await page.locator('.fs-pane .bar-title').innerText(), 'Add bookmark');
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Bookmarks' }).click();
+  await page.waitForSelector('.fs-table');
+});
+
+await test('Fullscreen: a chosen folder is marked lighter than the section', async () => {
+  const folder = page.locator('.fs-folders .fs-side-item.folder').nth(1);
+  await folder.click();
+  await page.waitForSelector('.fs-folders .fs-side-item.folder.on');
+  const [section, chosen] = await Promise.all([
+    page.locator('.fs-nav .fs-side-item.on').evaluate((el) => getComputedStyle(el).backgroundColor),
+    page.locator('.fs-folders .fs-side-item.on').evaluate((el) => getComputedStyle(el).backgroundColor)
+  ]);
+  assert.notEqual(section, chosen);
+  await page.locator('.fs-folders .fs-side-item.folder').first().click();
+});
+
+await test('Fullscreen: Notes shows the list beside the open note', async () => {
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Notes' }).click();
+  await page.waitForSelector('.fs-notes');
+  await button('New note').click();
+  await page.getByLabel('Title').fill('Fullscreen note');
+  await page.getByLabel('Note', { exact: true }).fill('Written wide');
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Notes' }).click();
+  await page.locator('.fs-note-item', { hasText: 'Fullscreen note' }).click();
+  assert.equal(await page.getByLabel('Title').inputValue(), 'Fullscreen note');
+  assert.equal(await page.getByRole('button', { name: 'Back to notes' }).count(), 0);
+  await app(async (a) => { a.data.notes = a.data.notes.filter((n) => n.title !== 'Fullscreen note'); await a.persist(); });
+  await page.locator('.fs-nav .fs-side-item', { hasText: 'Bookmarks' }).click();
+  await page.waitForSelector('.fs-table');
+});
+
 await test('Fullscreen: locking elsewhere locks the fullscreen window', async () => {
   const full = page;
   const popup = await context.newPage();
@@ -1034,6 +1094,8 @@ await test('Fullscreen: locking elsewhere locks the fullscreen window', async ()
   await popup.getByRole('button', { name: 'Lock now' }).click();
   await full.waitForSelector('text=Enter your passphrase to open', { timeout: 2000 });
   assert.equal(await full.locator('.fs-table').count(), 0);
+  assert.equal(await full.locator('.fs-side').count(), 0, 'no folder names while locked');
+  assert.equal(await full.locator('.fs-center').count(), 1);
   await popup.close();
   await open();
   await unlock(REAL);

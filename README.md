@@ -106,6 +106,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 ### Fullscreen and thumbnails
 - Press **Go fullscreen** at the top of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
 - From an incognito window, links in the fullscreen library open in incognito, without changing your default. Chrome doesn't let extension pages run inside incognito windows, so the library itself opens in a normal window; it never adds anything to your history.
+- The sidebar switches between **Bookmarks**, **Notes** and **Settings**, and every screen stays in this layout. Notes show the list beside the open note.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in the Chrome window you opened fullscreen from, so the library stays put.
 - Bookmarks and notes saved from another tab or the popup show up straight away, without reloading.
 - **List** / **Thumbnails** next to **Add bookmark** switches the view, and so does <kbd>V</kbd>. Tuckmark remembers your choice. In Thumbnails, the arrow keys move between cards.
@@ -116,7 +117,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 
 ### Notes
 - Open the **Notes** tab and press **New note**. Notes save automatically as you type.
-- Choose the folder from the menu at the top. Use the toolbar for bold, italic, checklists and links.
+- Choose the folder from the menu at the top. Use the toolbar for bold, italic, checklists and links. Checklist items are real checkboxes: <kbd>Enter</kbd> adds the next one, and the footer counts what's done.
 - For longer writing, press **Open in a tab**. Deleting a note offers **Undo**.
 
 ### Lock, back up and restore

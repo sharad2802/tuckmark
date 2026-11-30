@@ -2,6 +2,8 @@ import * as vault from './vault.js';
 import * as session from './session.js';
 import { h, applyTheme } from './ui.js';
 import views from './views/index.js';
+import { fsShell } from './views/shell.js';
+import { notesFull } from './views/notes.js';
 import { capturePreview } from './preview.js';
 
 const root = document.getElementById('app');
@@ -141,10 +143,19 @@ export const app = {
   }
 };
 
+// In the fullscreen window, every unlocked screen sits inside the sidebar layout.
+const FULL_PANES = { settings: 'settings', changePassphrase: 'settings', decoy: 'settings', restore: 'settings', recovery: 'settings', save: 'bookmarks' };
+
 function render() {
   const view = views[app.view];
-  root.classList.toggle('wide', app.view === 'full');
-  root.replaceChildren(view ? view(app) : h('div'));
+  let node = view ? view(app) : h('div');
+  if (app.full) {
+    if (app.ctx && FULL_PANES[app.view]) node = fsShell(app, { nav: FULL_PANES[app.view], main: h('div', { class: 'fs-pane' }, node) });
+    else if (app.view === 'notes' || app.view === 'noteEdit') node = notesFull(app);
+    else if (app.view !== 'full') node = h('div', { class: 'fs-center' }, node);
+  }
+  root.classList.toggle('wide', app.full);
+  root.replaceChildren(node);
   root.querySelector('[autofocus]')?.focus();
 }
 

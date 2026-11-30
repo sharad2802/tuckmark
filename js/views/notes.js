@@ -3,6 +3,8 @@ import * as vault from '../vault.js';
 import { uid } from '../defaults.js';
 import { brandBar, sectionTabs, footer, searchBox } from './library.js';
 import { addFolder } from './save.js';
+import { noteBody, progress } from './note-body.js';
+import { fsShell } from './shell.js';
 
 function preview(body) {
   return body.replace(/^- \[[ x]\] /gm, '').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim();
@@ -38,7 +40,7 @@ export function notes(app) {
           h('span', { class: 'strong ellipsis' }, n.title || 'Untitled'),
           h('small', { class: 'muted nowrap' }, relativeDay(n.updatedAt))
         ),
-        h('small', { class: 'muted ellipsis block' }, preview(n.body) || 'Empty note')
+        h('small', { class: 'muted ellipsis block' }, [progress(n.body), preview(n.body)].filter(Boolean).join(' · ') || 'Empty note')
       ))
     )));
   }
@@ -67,24 +69,27 @@ export function noteEdit(app) {
 
   const status = h('span', { class: 'grow ellipsis' }, fresh ? 'New note · encrypted when saved' : 'Saved · encrypted');
   const title = h('input', { class: 'note-title', placeholder: 'Title', value: note.title, maxLength: 200, 'aria-label': 'Title', autofocus: fresh });
-  const body = h('textarea', { class: 'note-body', placeholder: 'Write something…', 'aria-label': 'Note' });
-  body.value = note.body;
+  let text = note.body;
+  const body = noteBody(text, (value) => { text = value; changed(); });
   const words = h('span');
   const folderRow = h('div', { class: 'pad-x' });
   let timer;
 
   const countWords = () => {
-    const n = body.value.trim() ? body.value.trim().split(/\s+/).length : 0;
-    words.textContent = `${n} ${n === 1 ? 'word' : 'words'}`;
+    words.textContent = progress(text) || (() => {
+      const n = text.replace(/^- \[[ x]\] /gm, '').trim().split(/\s+/).filter(Boolean).length;
+      return `${n} ${n === 1 ? 'word' : 'words'}`;
+    })();
   };
 
   async function store() {
     note.title = title.value.trim();
-    note.body = body.value;
+    note.body = text;
     note.updatedAt = Date.now();
     if (!data.notes.includes(note)) {
       if (!note.title && !note.body.trim()) return;
       data.notes.push(note);
+      app.params = { id: note.id };
     }
     try {
       await app.persist();
@@ -132,21 +137,6 @@ export function noteEdit(app) {
     input.focus();
   });
 
-  function wrapSelection(before, after = before) {
-    const { selectionStart: s, selectionEnd: e, value } = body;
-    body.setRangeText(`${before}${value.slice(s, e) || 'text'}${after}`, s, e, 'select');
-    body.focus();
-    changed();
-  }
-
-  function prefixLine(prefix) {
-    const s = body.selectionStart;
-    const lineStart = body.value.lastIndexOf('\n', s - 1) + 1;
-    body.setRangeText(prefix, lineStart, lineStart, 'end');
-    body.focus();
-    changed();
-  }
-
   async function remove() {
     clearTimeout(timer);
     const existed = data.notes.includes(note);
@@ -185,14 +175,13 @@ export function noteEdit(app) {
 
   const deleteBtn = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Delete note', onClick: remove }, icon('trash', 17));
   title.addEventListener('input', changed);
-  body.addEventListener('input', changed);
   countWords();
 
   const tool = (label, name, run) => h('button', { type: 'button', class: 'icon-btn small', 'aria-label': label, title: label, onClick: run }, name);
 
   return h('div', { class: 'page' },
     h('header', { class: 'bar' },
-      h('button', { class: 'icon-btn', 'aria-label': 'Back to notes', onClick: back }, icon('back')),
+      !app.full && h('button', { class: 'icon-btn', 'aria-label': 'Back to notes', onClick: back }, icon('back')),
       select,
       h('span', { class: 'grow' }),
       !app.inTab && h('button', { type: 'button', class: 'btn small', onClick: openInTab }, icon('open', 14), 'Open in a tab'),
@@ -202,12 +191,12 @@ export function noteEdit(app) {
     h('div', { class: 'note-editor' },
       title,
       h('div', { class: 'note-tools' },
-        tool('Bold', h('b', null, 'B'), () => wrapSelection('**')),
-        tool('Italic', h('i', null, 'I'), () => wrapSelection('_')),
-        tool('Checklist', icon('checklist', 16), () => prefixLine('- [ ] ')),
-        tool('Link', icon('link', 16), () => wrapSelection('[', '](https://)'))
+        tool('Bold', h('b', null, 'B'), () => body.wrap('**')),
+        tool('Italic', h('i', null, 'I'), () => body.wrap('_')),
+        tool('Checklist', icon('checklist', 16), () => body.toggleCheck()),
+        tool('Link', icon('link', 16), () => body.wrap('[', '](https://)'))
       ),
-      body
+      body.el
     ),
     h('footer', { class: 'foot', role: 'status' },
       h('span', { class: 'foot-icon' }, icon('lock', 14)),
@@ -215,4 +204,47 @@ export function noteEdit(app) {
       words
     )
   );
+}
+
+// Fullscreen: list of notes on the left, the open note on the right.
+export function notesFull(app) {
+  app.ui ||= { folder: 'all', q: '' };
+  app.noteQuery ||= '';
+  const folder = app.ui.noteFolder || 'all';
+  const q = app.noteQuery.toLowerCase();
+  const found = app.data.notes
+    .filter((n) => (folder === 'all' || n.folderId === folder) && (!q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  if (app.view === 'notes') app.params = found[0] ? { id: found[0].id } : null;
+  const openId = app.params?.id;
+
+  const search = h('input', {
+    type: 'search', placeholder: 'Search notes', 'aria-label': 'Search notes', value: app.noteQuery,
+    onInput: (e) => { app.noteQuery = e.target.value; app.go('notes'); }
+  });
+  const name = folder === 'all' ? 'All notes' : app.data.folders.find((f) => f.id === folder)?.name || 'Notes';
+
+  const list = h('div', { class: 'fs-note-list' },
+    found.length
+      ? found.map((n) => h('button', { type: 'button', class: `fs-note-item ${n.id === openId ? 'on' : ''}`, onClick: () => app.go('noteEdit', { id: n.id }) },
+          h('span', { class: 'note-head' }, h('span', { class: 'strong ellipsis' }, n.title || 'Untitled'), h('small', { class: 'muted nowrap' }, relativeDay(n.updatedAt))),
+          h('small', { class: 'muted ellipsis block' }, [progress(n.body), preview(n.body)].filter(Boolean).join(' · ') || 'Empty note')))
+      : h('div', { class: 'empty' }, q ? 'No notes match.' : 'No notes here yet.')
+  );
+
+  const editor = app.params ? noteEdit(app) : h('div', { class: 'empty' },
+    h('span', null, h('strong', null, 'Write your first private note'), h('br'), 'Notes are encrypted and sorted into the same folders as your bookmarks.'));
+
+  return fsShell(app, {
+    nav: 'notes',
+    search,
+    main: [
+      h('div', { class: 'fs-head' },
+        h('div', { class: 'grow' }, h('h1', { class: 'fs-title' }, q ? `Results for “${app.noteQuery}”` : name),
+          h('span', { class: 'muted' }, `${found.length} ${found.length === 1 ? 'note' : 'notes'} · recently edited first`)),
+        h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('noteEdit', {}) }, icon('plus', 16), 'New note')
+      ),
+      h('div', { class: 'fs-notes' }, list, h('div', { class: 'fs-note-pane' }, editor))
+    ]
+  });
 }

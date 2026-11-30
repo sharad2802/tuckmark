@@ -117,7 +117,7 @@ export function save(app) {
   draw();
 
   return h('form', { class: 'page', onSubmit },
-    header(editing ? 'Edit bookmark' : 'Save page', () => app.go('library'), deleteBtn),
+    header(editing ? 'Edit bookmark' : app.full && !app.params.url ? 'Add bookmark' : 'Save page', () => app.go('library'), deleteBtn),
     h('div', { class: 'body padded scroll' },
       field('Name', name),
       field('Address', url),

@@ -30,7 +30,7 @@ export function brandBar(app) {
   );
 }
 
-export function sectionTabs(app, active) {
+export function sectionTabs(app, active, extra) {
   const tab = (id, label) => h('button', {
     type: 'button',
     class: active === id ? 'on' : '',
@@ -39,7 +39,9 @@ export function sectionTabs(app, active) {
   }, label);
   return h('nav', { class: `tabs ${app.win.incognito ? 'violet' : ''}`, 'aria-label': 'Sections' },
     tab('library', 'Bookmarks'),
-    tab('notes', 'Notes')
+    tab('notes', 'Notes'),
+    extra && h('span', { class: 'grow' }),
+    extra
   );
 }
 
@@ -85,20 +87,15 @@ export function footer(app, note, tone) {
 
 function modeSwitch(app) {
   if (app.win.incognito) {
-    return h('div', { class: 'mode' },
-      segmented('Open links in', [
-        { value: 'normal', label: 'Normal', icon: 'open', disabled: true },
-        { value: 'incognito', label: 'Incognito', icon: 'lock' }
-      ], 'incognito', () => {}, 'violet'),
-      h('small', { class: 'muted' }, 'Links stay in this incognito window.')
-    );
+    return segmented('Open links in', [
+      { value: 'normal', label: 'Normal', icon: 'open', disabled: true },
+      { value: 'incognito', label: 'Incognito', icon: 'lock' }
+    ], 'incognito', () => {}, 'violet compact');
   }
-  return h('div', { class: 'mode' },
-    segmented('Open links in', [
+  return segmented('Open links in', [
       { value: 'normal', label: 'Normal', icon: 'open' },
       { value: 'incognito', label: 'Incognito', icon: 'incognito' }
-    ], app.mode, (v) => app.setMode(v), app.mode === 'incognito' ? 'violet' : '')
-  );
+  ], app.mode, (v) => app.setMode(v), `compact ${app.mode === 'incognito' ? 'violet' : ''}`);
 }
 
 function defaultFolder(app) {
@@ -195,7 +192,7 @@ function matches(b, q) {
 export function library(app) {
   app.ui ||= { folder: 'all', q: '' };
   const list = h('div', { class: 'list', role: 'list' });
-  const keys = h('div', { class: 'keys', hidden: true },
+  const keys = h('div', { class: 'keys', hidden: !app.ui.q },
     h('span', null, '↑↓ move'), h('span', null, '⏎ open'),
     !app.win.incognito && h('span', null, `⇧⏎ ${app.mode === 'incognito' ? 'normal tab' : 'incognito'}`),
     h('span', null, '/ search')
@@ -283,14 +280,12 @@ export function library(app) {
 
   const search = searchBox('Search your vault', app.ui.q, (q) => { app.ui.q = q; fill(); if (q) highlight(0); }, { autofocus: true });
   const input = search.querySelector('input');
-  input.addEventListener('focus', () => { keys.hidden = false; });
-  input.addEventListener('blur', () => { keys.hidden = true; });
+  input.addEventListener('input', () => { keys.hidden = !input.value; });
 
   const page = h('div', { class: 'page' },
     brandBar(app),
-    sectionTabs(app, 'library'),
-    modeSwitch(app),
-    h('div', { class: 'pad-x' }, search),
+    sectionTabs(app, 'library', modeSwitch(app)),
+    h('div', { class: 'pad-x search-row' }, search),
     saveCard(app),
     folderChips(app, app.data.bookmarks, (id) => { app.ui.folder = id; app.refresh(); }),
     keys,
