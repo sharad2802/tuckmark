@@ -926,6 +926,7 @@ await test('Fullscreen: Thumbnails shows page images, and icons when there is no
   await app(async (a) => {
     a.data.bookmarks[0].preview = { candidates: [{ url: 'https://img.test/big.png', source: 'og:image', width: null, height: null }], icon: null };
     delete a.data.bookmarks[1].preview;
+    a.data.bookmarks[2].preview = { candidates: [{ url: 'https://img.test/mid.png', source: 'og:image', width: null, height: null }], icon: null };
     await a.persist();
     a.refresh();
   });
@@ -935,6 +936,10 @@ await test('Fullscreen: Thumbnails shows page images, and icons when there is no
   assert.equal(await page.locator('.fs-grid .fs-card').count(), await app((a) => a.data.bookmarks.length));
   assert.equal(await page.locator('.fs-card', { hasText: titles[0] }).locator('.thumb-img').getAttribute('src'), 'https://img.test/big.png');
   assert.equal(await page.locator('.fs-card', { hasText: titles[1] }).locator('.thumb-mark').count(), 1);
+  const third = page.locator('.fs-card', { hasText: await app((a) => a.data.bookmarks[2].title) });
+  await third.locator('.thumb-img.whole').waitFor();
+  assert.equal(await third.locator('.thumb-backdrop').count(), 1, 'a square-ish image is shown whole over a blurred copy');
+  assert.equal(await page.locator('.fs-card', { hasText: titles[0] }).locator('.thumb-img.whole').count(), 0, 'a wide image fills the card');
   assert.equal(await page.locator('.fs-card').first().getByRole('button', { name: /^More for/ }).count(), 1);
   assert.equal(await page.evaluate(() => chrome.storage.local.get('settings').then((r) => r.settings.fullView)), 'grid');
 });

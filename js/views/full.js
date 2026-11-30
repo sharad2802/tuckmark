@@ -44,7 +44,11 @@ function thumbnail(app, b) {
     seen.disconnect();
     const hit = await resolvePreview(b.preview);
     if (!hit) return plain();
-    box.replaceChildren(h('img', { class: 'thumb-img', src: hit.url, alt: '', referrerPolicy: 'no-referrer' }));
+    const img = h('img', { class: 'thumb-img', src: hit.url, alt: '', referrerPolicy: 'no-referrer' });
+    const ratio = hit.width / hit.height;
+    if (Math.abs(ratio / 1.91 - 1) < 0.15) return box.replaceChildren(img);
+    img.classList.add('whole');
+    box.replaceChildren(h('img', { class: 'thumb-backdrop', src: hit.url, alt: '', referrerPolicy: 'no-referrer' }), img);
   });
   seen.observe(box);
   return box;
