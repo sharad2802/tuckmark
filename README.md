@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Secure, private bookmarks and notes for Chrome.</b><br>
-  Tuck links and notes away behind a passphrase. Open them in a normal tab or incognito, sort them into folders, and back everything up as one encrypted file.
+  Tuck links and notes away behind a passphrase, with a decoy passphrase for when someone makes you unlock. Open them in a normal tab or incognito, sort them into folders, and back everything up as one encrypted file.
 </p>
 
 <p align="center">
@@ -29,11 +29,15 @@ Chrome's bookmarks are visible to anyone who opens your browser. Most "private b
 
 Tuckmark encrypts everything on your device with a real passphrase. There are no accounts, no servers and no analytics. The code is short, readable and open, so you can check every line.
 
+A lock only helps until someone stands over you and says "open it". So Tuckmark has a **decoy passphrase**: type it instead of your real one and Tuckmark opens a second, ordinary-looking vault of recipes and travel links. Both vaults are stored at the same size, so nothing shows that a second one exists. See [Decoy passphrase](#decoy-passphrase-optional) to set it up.
+
 ## Features
 
 | Feature | What it does |
 | --- | --- |
 | **Passphrase lock** | AES-256-GCM encryption. Your passphrase is stretched with PBKDF2 (600,000 rounds) and never stored |
+| **Decoy passphrase** | For when someone makes you unlock. A second passphrase opens a separate, harmless vault you can fill yourself. Both vaults are the same size, a mistyped passphrase never opens the decoy, and your recovery code always opens the real one |
+| **Private mark** | A coloured dot that only your real vault shows, so you always know which one you're in |
 | **Recovery code** | A 20-character code that gets you back in if you forget your passphrase. Copy, download, print, or send it to Gmail or Google Keep |
 | **One-click save** | Press **Save** and the page goes into the folder you used last. The message that follows offers **Change** and **Undo** |
 | **Folders** | Pick a folder when you want to, and make a new one on the spot |
@@ -43,8 +47,6 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 | **Normal / Incognito switch** | Choose where links open. Inside an incognito window, links stay there and visits aren't recorded |
 | **Your own order** | Sort by recently opened, recently added or name, or pick **My order** and drag bookmarks where you want them |
 | **Encrypted notes** | Write notes with bulleted, numbered and check lists and links, in Sans, Serif or Mono, grouped by the same folders as your bookmarks |
-| **Decoy passphrase** | Optional. A second passphrase opens a separate, harmless vault, for when someone makes you unlock |
-| **Private mark** | A coloured dot that only your real vault shows, so you always know which one you're in |
 | **Sync and backup** | Optional encrypted sync through your Google account, chosen during setup. Changes from two computers merge item by item. Encrypted `.vault` backups you can restore or merge |
 | **Undo** | Deleting a bookmark or note happens straight away, with **Undo** if you change your mind |
 | **Auto-lock** | Locks after 5, 15, 30 or 60 minutes of inactivity, and always when Chrome closes |
