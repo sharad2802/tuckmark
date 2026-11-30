@@ -1,6 +1,7 @@
 import * as vault from '../vault.js';
 import { h, icon, segmented, domainOf, initial, dropMenu, logoMark, SAVE_FAILED } from '../ui.js';
 import { uid } from '../defaults.js';
+import { tabStrip, sessionHead } from './tabs.js';
 
 export const MARKS = { amber: '#EF9F27', pink: '#D4537E', blue: '#378ADD', green: '#639922' };
 
@@ -287,10 +288,15 @@ export function folderChips(app, items, onPick) {
     'aria-pressed': String(current === id),
     onClick: () => onPick(id)
   }, label, ' ', h('span', { class: 'count' }, n));
-  return h('div', { class: 'chips', role: 'toolbar', 'aria-label': 'Folders' },
+  const row = h('div', { class: 'chips', role: 'toolbar', 'aria-label': 'Folders' },
     chip('all', 'All', items.length),
     app.data.folders.map((f) => chip(f.id, f.name, count(f.id)))
   );
+  requestAnimationFrame(() => {
+    const on = row.querySelector('.chip.on');
+    if (on && on.offsetLeft + on.offsetWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - 16;
+  });
+  return row;
 }
 
 export function searchBox(placeholder, value, onInput, props = {}) {
@@ -418,7 +424,9 @@ export function library(app) {
     saveCard(app),
     folderChips(app, app.data.bookmarks, (id) => { app.ui.folder = id; app.refresh(); }),
     keys,
+    app.ui.folder !== 'all' && sessionHead(app, app.ui.folder),
     list,
+    tabStrip(app),
     footer(app, app.win.incognito ? "Visits here aren't recorded" : null, app.win.incognito ? 'violet' : '')
   );
 

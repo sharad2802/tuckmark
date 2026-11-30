@@ -1319,6 +1319,213 @@ await test('Preview: unsafe or unknown values are dropped before saving', async 
   assert.deepEqual(clean[1], { candidates: [{ url: 'https://img.test/a.png', source: null, width: null, height: null }], icon: null });
 });
 
+// Save all tabs. Chrome's permission prompt and real windows can't be driven
+// from a test, so the page gets stand-ins for the few chrome.* calls involved.
+const TAB_FIXTURES = [
+  { title: 'chrome.tabs API', url: 'https://developer.chrome.com/docs/extensions/reference/api/tabs', active: true },
+  { title: 'SubtleCrypto: encrypt()', url: 'https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/encrypt' },
+  { title: 'tuckmark: pull requests', url: 'https://github.com/sharad2802/tuckmark/pulls' },
+  { title: 'Extensions', url: 'chrome://extensions/' },
+  { title: 'tuckmark: pull requests', url: 'https://github.com/sharad2802/tuckmark/pulls' }
+];
+
+const fakeTabs = (opts) => page.evaluate(({ granted, answer, tabs, windows }) => {
+  window.__tabs = { granted, answer, asked: 0, created: null };
+  const t = window.__tabs;
+  chrome.permissions.contains = async () => t.granted;
+  chrome.permissions.request = async () => { t.asked += 1; t.granted = t.answer; return t.answer; };
+  chrome.tabs.query = async () => tabs.map((x, i) => ({ id: i + 1, ...x }));
+  chrome.windows.getAll = async () => windows || [];
+  chrome.windows.create = async (o) => { t.created = o; return { id: 900 }; };
+  chrome.extension.isAllowedIncognitoAccess = async () => true;
+}, { granted: false, answer: true, tabs: TAB_FIXTURES, ...opts });
+
+const tabState = () => page.evaluate(() => window.__tabs);
+const strip = () => page.locator('.tab-strip');
+const stripText = () => strip().innerText();
+const tabsFolder = () => app((a) => a.data.folders.find((f) => f.tabs) || null);
+const repaint = async () => { await app((a) => a.refresh()); await settle(); };
+async function openUnlocked() {
+  await open();
+  for (const p of [NEXT, REAL]) if (await app((a) => a.view === 'unlock')) await unlock(p);
+  await page.waitForSelector('.tabs');
+}
+
+await test('Save all tabs: the strip sits above the footer, and the first click explains before Chrome asks', async () => {
+  await openUnlocked();
+  await fakeTabs({});
+  await repaint();
+  assert.match(await stripText(), /Tabs open in this window/);
+  const order = await page.evaluate(() => {
+    const s = document.querySelector('.tab-strip');
+    return [s.previousElementSibling?.className, s.nextElementSibling?.tagName];
+  });
+  assert.deepEqual(order, ['list', 'FOOTER']);
+  const before = (await data()).bookmarks.length;
+  await strip().getByRole('button', { name: 'Save all' }).click();
+  await page.getByRole('dialog').waitFor();
+  assert.match(await page.getByRole('dialog').innerText(), /Read your browsing history/);
+  await page.getByRole('button', { name: 'Not now' }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal((await tabState()).asked, 0, 'Not now never asks Chrome');
+  assert.equal((await data()).bookmarks.length, before);
+});
+
+await test('Save all tabs: declining in Chrome saves nothing and offers Try again', async () => {
+  await page.evaluate(() => { window.__tabs.answer = false; });
+  const before = (await data()).bookmarks.length;
+  await strip().getByRole('button', { name: 'Save all' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await waitText('Tabs not saved');
+  assert.match(await stripText(), /You didn’t allow access to tabs/);
+  assert.ok(await strip().getByRole('button', { name: 'Try again' }).isVisible());
+  assert.equal((await data()).bookmarks.length, before);
+  assert.equal(await tabsFolder(), null);
+});
+
+await test('Save all tabs: allowing saves each web tab once into a new folder, and it opens', async () => {
+  await page.evaluate(() => { window.__tabs.answer = true; });
+  await strip().getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await waitText('Saved 3 tabs');
+  const folder = await tabsFolder();
+  const day = await page.evaluate(() => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+  assert.equal(folder.name, `Tabs · ${day}`);
+  assert.equal(folder.tabs.total, 5);
+  const saved = (await data()).bookmarks.filter((b) => b.folderId === folder.id);
+  assert.deepEqual(saved.map((b) => b.title).sort(), ['SubtleCrypto: encrypt()', 'chrome.tabs API', 'tuckmark: pull requests']);
+  assert.match(await stripText(), new RegExp(`to Tabs · ${day}`));
+  assert.ok(await page.locator('.chip.on', { hasText: folder.name }).isVisible(), 'the new folder is selected');
+  assert.match(await page.locator('.session-head').innerText(), /3 of 5 tabs/);
+  assert.equal(await page.locator('.row').count(), 3);
+});
+
+await test('Save all tabs: Rename changes the folder name in place', async () => {
+  await strip().getByRole('button', { name: 'Rename' }).click();
+  await strip().getByLabel('Folder name').fill('Extension research');
+  await strip().getByRole('button', { name: 'Done' }).click();
+  await settle();
+  assert.equal((await tabsFolder()).name, 'Extension research');
+  assert.match(await stripText(), /to Extension research/);
+});
+
+await test('Save all tabs: Undo removes the folder and every bookmark in it, for sync too', async () => {
+  const folder = await tabsFolder();
+  await strip().getByRole('button', { name: 'Undo' }).click();
+  await settle();
+  const d = await data();
+  assert.equal(d.folders.some((f) => f.id === folder.id), false);
+  assert.equal(d.bookmarks.some((b) => b.folderId === folder.id), false);
+  assert.ok(d.deleted[folder.id], 'the folder is recorded as deleted');
+  assert.match(await stripText(), /3 tabs open in this window/);
+});
+
+await test('Save all tabs: a quick second click saves only once', async () => {
+  const button = strip().getByRole('button', { name: 'Save all' });
+  await button.click();
+  await page.evaluate(() => document.querySelector('.tab-strip .btn.solid')?.click());
+  await waitText('Saved 3 tabs');
+  await settle();
+  assert.equal((await data()).folders.filter((f) => f.tabs).length, 1);
+});
+
+await test('Save all tabs: reopened with the same tabs, it says they are saved instead of offering Save', async () => {
+  const folder = await tabsFolder();
+  await openUnlocked();
+  await fakeTabs({ granted: true });
+  await repaint();
+  assert.match(await stripText(), new RegExp(`All 3 tabs are saved\\s+in ${folder.name}`));
+  assert.equal(await strip().getByRole('button', { name: 'Save all' }).count(), 0);
+  await strip().getByRole('button', { name: 'Open folder' }).click();
+  await settle();
+  assert.ok(await page.locator('.chip.on', { hasText: folder.name }).isVisible());
+});
+
+await test('Save all tabs: Open all opens the folder in one new window, in the chosen mode', async () => {
+  const incognito = await app((a) => a.mode === 'incognito');
+  await page.locator('.session-head').getByRole('button', { name: 'Open all 3' }).click();
+  await settle();
+  const { created } = await tabState();
+  assert.equal(created.url.length, 3);
+  assert.equal(created.incognito, incognito);
+});
+
+await test('Save all tabs: one web tab only, no strip', async () => {
+  await fakeTabs({ granted: true, tabs: TAB_FIXTURES.slice(0, 1) });
+  await repaint();
+  assert.ok(await strip().isHidden());
+});
+
+async function openFull(windows, granted = true) {
+  await openUnlocked();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`chrome-extension://${id}/popup.html?tab&full`);
+  await page.waitForSelector('.fs-table');
+  const self = await app((a) => a.win.id);
+  await fakeTabs({ granted, windows: [{ id: self, tabs: [{ url: `chrome-extension://${id}/popup.html` }] }, ...windows] });
+  await repaint();
+}
+
+const OTHER = [
+  { id: 501, focused: true, incognito: false, tabs: TAB_FIXTURES.slice(0, 4).map((t, i) => ({ ...t, url: `${t.url}${i < 3 ? '?w=2' : ''}` })) },
+  { id: 502, incognito: true, tabs: [{ title: 'Secret plan', url: 'https://plans.example/a', active: true }, { title: 'Another', url: 'https://plans.example/b' }] }
+];
+
+await test('Fullscreen: without access, Save tabs explains first in a centred dialog', async () => {
+  await openFull(OTHER, false);
+  assert.match(await stripText(), /Save your open tabs/);
+  await strip().getByRole('button', { name: 'Save tabs' }).click();
+  await page.getByRole('dialog').waitFor();
+  const box = await page.getByRole('dialog').boundingBox();
+  assert.ok(Math.abs(box.x + box.width / 2 - 720) < 4, 'centred');
+  await page.getByRole('button', { name: 'Not now' }).click();
+  assert.equal((await tabState()).asked, 0);
+});
+
+await test('Fullscreen: the strip under the top bar picks a window, hiding incognito titles', async () => {
+  await openFull(OTHER);
+  const top = await page.locator('.fs-top').boundingBox();
+  const s = await strip().boundingBox();
+  assert.ok(s.y > top.y + top.height - 1 && s.y < top.y + top.height + 24, 'right under the top bar');
+  assert.match(await stripText(), /2 other windows/);
+  assert.match(await stripText(), /chrome\.tabs API \+ 3 more\s+3 tabs/);
+  await strip().getByRole('button', { name: /Window to save/ }).click();
+  const menu = page.getByRole('menu', { name: 'Window to save' });
+  assert.match(await menu.innerText(), /Incognito window\s+2 tabs\s+Titles stay hidden until you save/);
+  assert.doesNotMatch(await menu.innerText(), /Secret plan/);
+  await menu.getByRole('menuitemradio', { name: /Incognito window/ }).click();
+  await strip().getByRole('button', { name: 'Save 2 tabs' }).click();
+  await waitText('Saved 2 tabs to Incognito tabs');
+  const folder = (await data()).folders.find((f) => f.name.startsWith('Incognito tabs'));
+  assert.equal(await page.locator('.fs-title').innerText(), folder.name);
+  assert.ok(await page.getByRole('button', { name: 'Open all 2' }).isVisible());
+});
+
+await test('Fullscreen: a window that is already saved shows Saved', async () => {
+  await app((a) => { a.ui.tabs = { state: 'idle' }; a.refresh(); });
+  await settle();
+  await strip().getByRole('button', { name: /Window to save/ }).click();
+  await page.getByRole('menu', { name: 'Window to save' }).getByRole('menuitemradio', { name: /Incognito window/ }).click();
+  assert.ok(await strip().getByRole('button', { name: 'Saved' }).isDisabled());
+});
+
+await test('Fullscreen: no other windows hides the strip, and the close button hides it too', async () => {
+  await openFull([]);
+  assert.ok(await strip().isHidden());
+  await openFull(OTHER);
+  await strip().getByRole('button', { name: 'Hide this bar' }).click();
+  await repaint();
+  assert.ok(await strip().isHidden());
+  await app(async (a) => {
+    const ids = new Set(a.data.folders.filter((f) => f.tabs).map((f) => f.id));
+    a.data.bookmarks = a.data.bookmarks.filter((b) => !ids.has(b.folderId));
+    a.data.folders = a.data.folders.filter((f) => !ids.has(f.id));
+    await a.persist();
+  });
+  await open();
+  await page.setViewportSize({ width: 400, height: 640 });
+});
+
 await test('No page errors during the whole run', async () => {
   assert.deepEqual(errors, [], JSON.stringify(errors));
 });
