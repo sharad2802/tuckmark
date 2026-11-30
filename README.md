@@ -67,7 +67,7 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 
 **Fullscreen:** the whole library on one screen, as a list or as thumbnails.
 
-<img src="docs/screenshots/fullscreen.png" alt="Fullscreen library in thumbnail view: a folder sidebar and a grid of bookmark cards, each with the page's image or site icon, title, site, folder and last opened">
+<img src="docs/screenshots/fullscreen.png" alt="Fullscreen library in thumbnail view, sorted by My order: a folder sidebar and a grid of bookmark cards with drag handles, each with the page's image or site icon, title, site, folder and last opened">
 
 **Night mode**
 
