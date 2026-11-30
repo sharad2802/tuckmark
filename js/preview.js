@@ -8,7 +8,6 @@
 
 const MIN_SIZE = 200;
 const SOURCES = ['og:image', 'twitter:image', 'json-ld', 'itemprop', 'image_src', 'img'];
-const log = (...args) => console.info('[Tuckmark preview]', ...args);
 
 export function findPreview(doc = document, base = location.href) {
   const SKIP = /(^|[\W_])(logo|avatar|sprite|icon|badge|pixel|tracking|spacer|ads?|advert|banner-ad)([\W_]|$)/i;
@@ -119,13 +118,10 @@ function probe(url, wait) {
   });
 }
 
-export async function resolvePreview(preview, { title = '', wait = 4000 } = {}) {
+export async function resolvePreview(preview, { wait = 4000 } = {}) {
   const clean = cleanPreview(preview);
   const candidates = clean?.candidates || [];
-  if (!candidates.length) {
-    log(`${title}: no image addresses saved`, clean?.icon ? `(site icon ${clean.icon})` : '');
-    return null;
-  }
+  if (!candidates.length) return null;
   const groups = [];
   for (const c of candidates) {
     const last = groups[groups.length - 1];
@@ -134,30 +130,21 @@ export async function resolvePreview(preview, { title = '', wait = 4000 } = {}) 
   }
   for (const group of groups) {
     const sized = await Promise.all(group.map(async (c) => {
-      log(`${title}: trying ${c.source || 'image'} ${c.url}`);
       const size = await probe(c.url, wait);
-      if (!size) log(`${title}: could not load ${c.url}`);
-      else if (Math.min(size.width, size.height) < MIN_SIZE) log(`${title}: ${c.url} is too small (${size.width} × ${size.height})`);
       return size && Math.min(size.width, size.height) >= MIN_SIZE ? { ...c, ...size } : null;
     }));
     const best = sized.filter(Boolean).sort((a, b) => b.width * b.height - a.width * a.height)[0];
     if (!best) continue;
-    const hit = { url: best.url, width: best.width, height: best.height, sourceTag: best.source, isHighRes: best.width >= 1200 && best.height >= 630 };
-    log(`${title}: showing ${hit.url} (${hit.width} × ${hit.height}, from ${hit.sourceTag})`);
-    return hit;
+    return { url: best.url, width: best.width, height: best.height, sourceTag: best.source, isHighRes: best.width >= 1200 && best.height >= 630 };
   }
-  log(`${title}: none of the ${candidates.length} saved image addresses could be used`);
   return null;
 }
 
 export async function capturePreview(tabId) {
   try {
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: findPreview });
-    const preview = cleanPreview(result);
-    log('found on the page:', preview);
-    return preview;
-  } catch (error) {
-    log('could not read the page:', error?.message || error);
+    return cleanPreview(result);
+  } catch {
     return null;
   }
 }

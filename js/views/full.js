@@ -2,6 +2,7 @@ import { h, icon, segmented, domainOf, initial, relativeDay } from '../ui.js';
 import { MARKS, removeBookmark, syncStatus, lockTimer } from './library.js';
 import { addFolder } from './save.js';
 import { resolvePreview } from '../preview.js';
+import { setSettings } from '../vault.js';
 
 function matches(b, q) {
   if (!q) return true;
@@ -22,48 +23,31 @@ async function setFullscreen(on) {
   await chrome.windows.update(win.id, { state: on ? 'fullscreen' : 'maximized' });
 }
 
-function previewCard(app, b) {
-  const say = (...args) => console.info('[Tuckmark preview]', ...args);
-  const info = h('div', { class: 'pv-info' },
-    h('span', { class: 'strong ellipsis block' }, b.title),
-    h('small', { class: 'muted ellipsis block' }, domainOf(b.url))
-  );
-  const card = h('div', { class: 'pv-card', role: 'tooltip', id: `pv-${b.id}` });
-  const noImage = (note) => {
-    const iconUrl = app.settings.previews && b.preview?.icon;
-    const mark = iconUrl
-      ? h('img', { class: 'pv-icon', src: iconUrl, alt: '', referrerPolicy: 'no-referrer' })
-      : h('span', { class: 'pv-letter' }, initial(b.title));
-    if (iconUrl) mark.addEventListener('error', () => mark.replaceWith(h('span', { class: 'pv-letter' }, initial(b.title))));
-    card.replaceChildren(h('div', { class: 'pv-blank' }, mark), info, h('small', { class: 'muted pv-note' }, note));
-  };
+function siteIcon(app, b, size = 'small') {
+  const letter = () => (size === 'inline' ? '' : h('span', { class: size === 'big' ? 'tile-letter' : 'site-letter' }, initial(b.title)));
+  if (!app.settings.previews) return letter();
+  const img = h('img', { class: size === 'big' ? 'tile-icon' : 'site-icon', alt: '', referrerPolicy: 'no-referrer', src: b.preview?.icon || `${new URL(b.url).origin}/favicon.ico` });
+  img.addEventListener('error', () => img.replaceWith(letter()));
+  return img;
+}
 
-  say(`hover: ${b.title} → ${b.url}`);
-  if (!app.settings.previews) {
-    say(`${b.title}: link previews are off in Settings`);
-    noImage('Link previews are off in Settings');
-    return card;
+function thumbnail(app, b) {
+  const box = h('div', { class: 'thumb' });
+  const plain = () => box.replaceChildren(h('span', { class: 'thumb-mark' }, siteIcon(app, b, 'big')));
+  if (!app.settings.previews || !(b.preview?.candidates?.length || b.preview?.url)) {
+    plain();
+    return box;
   }
-  if (!b.preview) {
-    say(`${b.title}: no preview saved yet. Open this page and click the Tuckmark button to add one`);
-    noImage('Open this page and click the Tuckmark button to add a preview');
-    return card;
-  }
-  if (!b.preview.candidates?.length && !b.preview.url) {
-    say(`${b.title}: the page had no preview image`, b.preview);
-    noImage('No preview image on this page');
-    return card;
-  }
-
-  card.replaceChildren(h('div', { class: 'pv-loading' }, h('span', { class: 'spinner' }), 'Loading preview…'), info);
-  resolvePreview(b.preview, { title: b.title }).then((hit) => {
-    if (!card.isConnected) return;
-    if (!hit) return noImage('The preview image couldn’t be loaded');
-    const img = h('img', { class: 'pv-img', src: hit.url, alt: `Preview image for ${b.title}`, referrerPolicy: 'no-referrer' });
-    const size = hit.width && hit.height ? ` · ${hit.width} × ${hit.height}` : '';
-    card.replaceChildren(img, info, h('small', { class: 'muted pv-note' }, `From the page’s preview image${size}`));
+  box.replaceChildren(h('span', { class: 'spinner' }));
+  const seen = new IntersectionObserver(async ([entry]) => {
+    if (!entry.isIntersecting) return;
+    seen.disconnect();
+    const hit = await resolvePreview(b.preview);
+    if (!hit) return plain();
+    box.replaceChildren(h('img', { class: 'thumb-img', src: hit.url, alt: '', referrerPolicy: 'no-referrer' }));
   });
-  return card;
+  seen.observe(box);
+  return box;
 }
 
 export function full(app) {
@@ -76,20 +60,12 @@ export function full(app) {
   let rows = [];
   let active = -1;
   let menu = null;
-  let card = null;
-  const body = h('div', { class: 'fs-rows' });
+  let view = app.settings.fullView === 'grid' ? 'grid' : 'list';
+  const body = h('div');
   const heading = h('h1', { class: 'fs-title' });
   const sub = h('span', { class: 'muted' });
 
   const closeMenu = () => { menu?.remove(); menu = null; };
-  const closeCard = () => { card?.remove(); card = null; };
-
-  function showCard(row, b, eye) {
-    closeCard();
-    card = previewCard(app, b);
-    eye.setAttribute('aria-describedby', card.id);
-    row.append(card);
-  }
 
   function openMenu(row, b, trigger) {
     closeMenu();
@@ -111,6 +87,8 @@ export function full(app) {
     menu.querySelector('button').focus();
   }
 
+  const columns = () => (view === 'grid' ? getComputedStyle(body).gridTemplateColumns.split(' ').length : 1);
+
   function highlight(i) {
     active = rows.length ? Math.max(0, Math.min(i, rows.length - 1)) : -1;
     [...body.children].forEach((el, k) => el.classList.toggle('active', k === active));
@@ -128,7 +106,9 @@ export function full(app) {
     sub.textContent = `${rows.length} ${rows.length === 1 ? 'bookmark' : 'bookmarks'} · recently opened first`;
     active = -1;
     closeMenu();
-    closeCard();
+    body.className = view === 'grid' ? 'fs-grid' : 'fs-rows';
+    body.setAttribute('role', view === 'grid' ? 'list' : 'rowgroup');
+    table.classList.toggle('as-grid', view === 'grid');
 
     if (!rows.length) {
       body.replaceChildren(h('div', { class: 'empty' },
@@ -140,34 +120,50 @@ export function full(app) {
 
     body.replaceChildren(...rows.map((b, i) => {
       const more = h('button', { type: 'button', class: 'icon-btn small', 'aria-label': `More for ${b.title}`, 'aria-haspopup': 'menu' }, icon('more', 16));
-      const eye = h('button', { type: 'button', class: 'icon-btn small fs-eye', 'aria-label': `Preview ${b.title}` }, icon('eye', 16));
-      const row = h('div', { class: 'fs-row', role: 'row' },
-        h('div', { role: 'cell', class: 'fs-cell-name' },
-          h('button', { type: 'button', class: 'fs-name', title: b.url, onClick: () => app.open(b), onFocus: () => highlight(i) },
-            h('span', { class: 'avatar' }, initial(b.title)),
-            h('span', { class: 'clip' },
-              h('span', { class: 'ellipsis block fs-label' }, b.title),
-              h('small', { class: 'muted ellipsis block' }, b.url.replace(/^https?:\/\/(www\.)?/, ''))
+      const go = h('button', { type: 'button', class: `icon-btn small ${incognito ? 'go violet' : ''}`, 'aria-label': `Open ${b.title}`, onClick: () => app.open(b) }, icon('open', 16));
+      const last = b.lastVisited ? relativeDay(b.lastVisited) : 'Never';
+      const item = view === 'grid'
+        ? h('article', { class: 'fs-card', role: 'listitem' },
+            h('button', { type: 'button', class: 'fs-name', title: b.url, onClick: () => app.open(b), onFocus: () => highlight(i) },
+              thumbnail(app, b),
+              h('span', { class: 'fs-card-title' }, siteIcon(app, b, 'inline'), h('span', { class: 'clamp' }, b.title)),
+              h('small', { class: 'muted ellipsis block fs-card-site' }, domainOf(b.url))
+            ),
+            h('div', { class: 'fs-card-meta' },
+              icon('folder', 12), h('span', { class: 'ellipsis' }, folderName(b.folderId)), h('span', { class: 'muted nowrap' }, `· ${last}`),
+              h('span', { class: 'grow' }), go, more
             )
           )
-        ),
-        h('div', { role: 'cell', class: 'fs-folder' }, icon('folder', 14), folderName(b.folderId)),
-        h('div', { role: 'cell', class: 'fs-muted' }, b.lastVisited ? relativeDay(b.lastVisited) : 'Never'),
-        h('div', { role: 'cell', class: 'fs-actions' },
-          h('button', { type: 'button', class: `icon-btn small ${incognito ? 'go violet' : ''}`, 'aria-label': `Open ${b.title}`, onClick: () => app.open(b) }, icon('open', 16)),
-          more
-        ),
-        h('div', { role: 'cell', class: 'fs-preview' }, eye)
-      );
-      more.addEventListener('click', () => (menu && menu.parentNode === row ? closeMenu() : openMenu(row, b, more)));
-      eye.addEventListener('mouseenter', () => showCard(row, b, eye));
-      eye.addEventListener('focus', () => showCard(row, b, eye));
-      eye.addEventListener('mouseleave', closeCard);
-      eye.addEventListener('blur', closeCard);
-      eye.addEventListener('click', () => (card ? closeCard() : showCard(row, b, eye)));
-      return row;
+        : h('div', { class: 'fs-row', role: 'row' },
+            h('div', { role: 'cell', class: 'fs-cell-name' },
+              h('button', { type: 'button', class: 'fs-name', title: b.url, onClick: () => app.open(b), onFocus: () => highlight(i) },
+                h('span', { class: 'avatar' }, siteIcon(app, b)),
+                h('span', { class: 'clip' },
+                  h('span', { class: 'ellipsis block fs-label' }, b.title),
+                  h('small', { class: 'muted ellipsis block' }, b.url.replace(/^https?:\/\/(www\.)?/, ''))
+                )
+              )
+            ),
+            h('div', { role: 'cell', class: 'fs-folder' }, icon('folder', 14), folderName(b.folderId)),
+            h('div', { role: 'cell', class: 'fs-muted' }, last),
+            h('div', { role: 'cell', class: 'fs-actions' }, go, more)
+          );
+      more.addEventListener('click', () => (menu && menu.parentNode === item ? closeMenu() : openMenu(item, b, more)));
+      return item;
     }));
   }
+
+  async function setView(next) {
+    view = next;
+    app.settings = await setSettings({ fullView: next });
+    toggle.querySelectorAll('button').forEach((el) => el.setAttribute('aria-pressed', String(el.value === view)));
+    fill();
+  }
+
+  const toggle = h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
+    [['list', 'rows', 'List'], ['grid', 'grid', 'Thumbnails']].map(([value, ic, label]) =>
+      h('button', { type: 'button', value, 'aria-pressed': String(view === value), onClick: () => setView(value) }, icon(ic, 16), label))
+  );
 
   const input = h('input', {
     type: 'search', placeholder: 'Search your vault', 'aria-label': 'Search your vault', value: app.ui.q, autofocus: true,
@@ -207,6 +203,16 @@ export function full(app) {
   const count = (id) => data.bookmarks.filter((b) => b.folderId === id).length;
   const pick = (id) => { app.ui.folder = id; app.refresh(); };
 
+  const table = h('div', { class: 'fs-table', role: 'table', 'aria-label': 'Bookmarks' },
+    h('div', { class: 'fs-row fs-header', role: 'row' },
+      h('span', { role: 'columnheader' }, 'Name'),
+      h('span', { role: 'columnheader' }, 'Folder'),
+      h('span', { role: 'columnheader' }, 'Last opened'),
+      h('span', { role: 'columnheader', class: 'hidden-label' }, 'Actions')
+    ),
+    body
+  );
+
   const page = h('div', { class: 'fs' },
     h('aside', { class: 'fs-side', 'aria-label': 'Library' },
       h('div', { class: 'fs-brand' },
@@ -239,24 +245,14 @@ export function full(app) {
       ),
       h('div', { class: 'fs-head' },
         h('div', { class: 'grow' }, heading, sub),
+        toggle,
         h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', {}) }, icon('plus', 16), 'Add bookmark')
       ),
-      h('div', { class: 'fs-table', role: 'table', 'aria-label': 'Bookmarks' },
-        h('div', { class: 'fs-row fs-header', role: 'row' },
-          h('span', { role: 'columnheader' }, 'Name'),
-          h('span', { role: 'columnheader' }, 'Folder'),
-          h('span', { role: 'columnheader' }, 'Last opened'),
-          h('span', { role: 'columnheader', class: 'hidden-label' }, 'Actions'),
-          h('span', { role: 'columnheader', class: 'center-text' }, 'Preview')
-        ),
-        body
-      ),
+      table,
       h('div', { class: 'fs-keys' },
         h('span', null, '↑↓ move'), h('span', null, '⏎ open'),
         !app.win.incognito && h('span', null, `⇧⏎ ${app.mode === 'incognito' ? 'normal tab' : 'open in incognito'}`),
-        h('span', null, '/ search'), h('span', null, 'Esc exit fullscreen'),
-        h('span', { class: 'grow' }),
-        h('span', { class: 'fs-hint' }, icon('eye', 14), app.settings.previews ? 'Hover the eye to preview' : 'Link previews are off')
+        h('span', null, '/ search'), h('span', null, 'V switch view'), h('span', null, 'Esc exit fullscreen')
       )
     )
   );
@@ -266,15 +262,20 @@ export function full(app) {
     if (e.key === '/' && !typing) {
       e.preventDefault();
       input.focus();
+    } else if ((e.key === 'v' || e.key === 'V') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      setView(view === 'grid' ? 'list' : 'grid');
     } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (!typing || e.target === input) && !menu) {
       e.preventDefault();
-      highlight(active + (e.key === 'ArrowDown' ? 1 : -1));
+      const step = active < 0 ? 1 : columns();
+      highlight(active + (e.key === 'ArrowDown' ? step : -step));
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && view === 'grid' && !typing && !menu) {
+      e.preventDefault();
+      highlight(active + (e.key === 'ArrowRight' ? 1 : -1));
     } else if (e.key === 'Enter' && e.target === input && rows.length) {
       e.preventDefault();
       app.open(rows[Math.max(active, 0)], e.shiftKey ? other() : null);
     } else if (e.key === 'Escape') {
       if (menu) return closeMenu();
-      if (card) return closeCard();
       if (await isFullscreen()) {
         await setFullscreen(false);
         setTimeout(paintFs, 300);

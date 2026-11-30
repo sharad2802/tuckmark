@@ -38,7 +38,7 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 | **One-click save** | Press **Save** and the page goes into the folder you used last. The message that follows offers **Change** and **Undo** |
 | **Folders** | Pick a folder when you want to, and make a new one on the spot |
 | **Go fullscreen** | One button opens your library in its own fullscreen window: folders down the side, a wide list with Folder and Last opened, and **Exit fullscreen** (<kbd>Esc</kbd>) |
-| **Link previews** | In fullscreen, hover the eye on any bookmark to see the page's preview image. Only the image's address is saved, and the setting can be turned off |
+| **Thumbnails** | In fullscreen, switch between List and Thumbnails. Cards show each page's image, or the site's icon when there isn't one. Only image addresses are saved, and images can be turned off |
 | **Keyboard first** | The search box is ready as soon as you unlock. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Shift</kbd>+<kbd>Enter</kbd> opens in the other mode, <kbd>/</kbd> jumps back to search |
 | **Normal / Incognito switch** | Choose where links open. Inside an incognito window, links stay there and visits aren't recorded |
 | **Encrypted notes** | Write notes with checklists and links, grouped by the same folders as your bookmarks |
@@ -64,9 +64,9 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 
 <img src="docs/screenshots/notes-and-settings.png" alt="Notes grouped by folder, the note editor, and the settings screen">
 
-**Fullscreen:** the whole library on one screen. Hover the eye to preview a link.
+**Fullscreen:** the whole library on one screen, as a list or as thumbnails.
 
-<img src="docs/screenshots/fullscreen.png" alt="Fullscreen library with a folder sidebar, a wide list of bookmarks with Folder, Last opened and Preview columns, and a preview card showing a page's image, title and address">
+<img src="docs/screenshots/fullscreen.png" alt="Fullscreen library in thumbnail view: a folder sidebar and a grid of bookmark cards, each with the page's image or site icon, title, site, folder and last opened">
 
 **Night mode**
 
@@ -103,15 +103,14 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - In an incognito window the switch is locked to Incognito, and links open right there.
 - The **⋯** button on a bookmark opens it in the other mode, lets you edit or move it, or deletes it, with **Undo**.
 
-### Fullscreen and link previews
+### Fullscreen and thumbnails
 - Press **Go fullscreen** at the top of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in your other Chrome window, so the library stays put.
-- Hover the eye in the **Preview** column to see the page's preview image. Pages saved before this feature, or saved by right-clicking a link, show a hint instead. To add one, open the page and click the Tuckmark button: the preview is filled in on its own.
-- Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown when you hover.
-- To see what's happening, right-click the fullscreen window, choose **Inspect** and filter the Console by `[Tuckmark preview]`. It logs each hovered link and why an image did or didn't show.
-- **Settings → Fullscreen → Show found preview links after saving** lists every image address found on the page when you save. It's for testing and is on in this version.
+- **List** / **Thumbnails** next to **Add bookmark** switches the view, and so does <kbd>V</kbd>. Tuckmark remembers your choice. In Thumbnails, the arrow keys move between cards.
+- Each card shows the page's image. Pages saved before 1.2, or saved by right-clicking a link, show the site's icon instead. To add the image, open the page and click the Tuckmark button: it's filled in on its own.
+- Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown. Images load only for cards on screen.
 - Press **Exit fullscreen** or <kbd>Esc</kbd> to leave fullscreen.
-- **Settings → Fullscreen → Show link previews** turns previews off. Tuckmark then makes no requests to websites at all.
+- **Settings → Fullscreen → Show page images** turns images and site icons off. Cards then show the first letter, and Tuckmark makes no requests to websites at all.
 
 ### Notes
 - Open the **Notes** tab and press **New note**. Notes save automatically as you type.
@@ -143,7 +142,7 @@ On the lock screen, choose **Use recovery code**, enter the code, and set a new 
 - While unlocked, the key lives only in Chrome's memory-only session storage, which is cleared when Chrome closes.
 - With sync on, each save first merges changes from your other computers. The newest passphrase and recovery code always win, so an out-of-date computer can't bring back an old one.
 - The extension asks for five permissions: `storage`, `contextMenus`, `activeTab`, `alarms` and `scripting`. `scripting` only runs when you save the page you're on, to find its preview image. Tuckmark never reads your browsing history or your Chrome bookmarks.
-- Link previews store only the image's address, inside the encrypted vault. The image loads from its website only when you hover the eye.
+- Thumbnails store only image addresses, inside the encrypted vault. Images and site icons load from their websites only in fullscreen, and only while Show page images is on.
 
 Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected is in [PRIVACY.md](PRIVACY.md).
 
@@ -157,7 +156,7 @@ npm test             # 18 vault and encryption tests, run in Node in a few secon
 npm run test:e2e     # 90 end-to-end tests that drive the real extension in Chrome
 ```
 
-The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, the fullscreen library and its link previews (including that nothing is loaded when previews are off), the preview finder for every kind of page tag it reads, and the testing panel. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
 The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 

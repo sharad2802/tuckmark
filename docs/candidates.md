@@ -94,3 +94,13 @@ Reported: thumbnails missing after installing 1.2.0.
 - Changed: the page is read before saving (capped at 1.5 s), every image address found is stored, and images are measured only when you hover. Opening the popup on a saved page with no preview fills it in.
 - Fixed: measured sizes are cached per image, not per result, so one image found through two tags keeps the right source.
 - Checked: capture on a page with a strict `img-src 'self'` policy took 17 ms; a logo image was skipped and the og:image (1812 × 978) was shown.
+
+## 1.3.0 — list and thumbnail views
+
+Asked for: drop the hover eye; add a List / Thumbnails switch; show site icons for bookmarks with no image.
+
+- The hover card was clipped by the scrolling list and covered neighbouring rows. Replaced by a thumbnail grid, so no floating card is needed.
+- Site icons: Chrome's `favicon` permission would give offline icons but adds an install warning. Chosen instead: load `/favicon.ico` (or the icon the page lists) from the site, only while Show page images is on; otherwise the first letter.
+- Thumbnails load only when a card scrolls into view. Open and ⋯ sit on every card.
+- Removed the 1.2.1 testing panel and console logs.
+- Test note: Playwright drops any request ending in `/favicon.ico`, so the icon test uses a saved icon on a routed host. A real Chromium loads site favicons from an extension page normally.

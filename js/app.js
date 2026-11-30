@@ -1,6 +1,6 @@
 import * as vault from './vault.js';
 import * as session from './session.js';
-import { h, icon, applyTheme } from './ui.js';
+import { h, applyTheme } from './ui.js';
 import views from './views/index.js';
 import { capturePreview } from './preview.js';
 
@@ -118,43 +118,8 @@ export const app = {
   },
 
   async previewFor(url) {
-    let preview = null;
-    let reason = '';
-    if (!this.settings.previews) {
-      reason = 'Link previews are off in Settings';
-    } else if (!this.tab?.id || url !== this.tab.url) {
-      reason = 'Only the page you are on can be read';
-    } else {
-      preview = await Promise.race([capturePreview(this.tab.id), new Promise((r) => setTimeout(() => r('timeout'), 1500))]);
-      if (preview === 'timeout') { preview = null; reason = 'Reading the page took too long'; }
-      else if (!preview) reason = 'Chrome didn’t let Tuckmark read this page';
-    }
-    if (reason) console.info('[Tuckmark preview] not reading', url, '-', reason);
-    this.showPreviewDebug(url, preview, reason);
-    return preview;
-  },
-
-  showPreviewDebug(url, preview, reason) {
-    if (!this.settings.previewDebug) return;
-    document.querySelector('.debug-panel')?.remove();
-    const found = preview?.candidates || [];
-    console.info('[Tuckmark preview] found on', url, found.length ? '' : `- ${reason || 'nothing'}`);
-    if (found.length) console.table(found);
-    const panel = h('div', { class: 'debug-panel', role: 'status' },
-      h('div', { class: 'debug-head' },
-        h('strong', null, 'Preview links found (testing)'),
-        h('button', { type: 'button', class: 'icon-btn small', 'aria-label': 'Close', onClick: () => panel.remove() }, icon('close', 16))
-      ),
-      h('small', { class: 'muted block debug-url' }, url),
-      found.length
-        ? h('ol', null, found.map((c) => h('li', null,
-            h('span', { class: 'strong' }, c.source || 'image'),
-            c.width && c.height ? ` · ${c.width} × ${c.height}` : '',
-            h('span', { class: 'block debug-url' }, c.url))))
-        : h('p', null, reason || 'No image addresses found on this page'),
-      preview?.icon && h('small', { class: 'block debug-url' }, 'Site icon: ', preview.icon)
-    );
-    document.body.append(panel);
+    if (!this.settings.previews || !this.tab?.id || url !== this.tab.url) return null;
+    return Promise.race([capturePreview(this.tab.id), new Promise((r) => setTimeout(() => r(null), 1500))]);
   },
 
   async fillMissingPreview() {
@@ -164,7 +129,6 @@ export const app = {
     if (!preview || !this.data?.bookmarks.includes(bookmark)) return;
     bookmark.preview = preview;
     bookmark.updatedAt = Date.now();
-    console.info('[Tuckmark preview] added a preview to', bookmark.title);
     await this.persist().catch(() => {});
   },
 

@@ -94,8 +94,6 @@ const data = () => app((a) => a.data);
 
 console.log('\nTuckmark end-to-end tests\n');
 await open();
-await page.evaluate(() => chrome.storage.local.set({ settings: { previewDebug: false } }));
-await open();
 
 let recoveryCode;
 
@@ -715,7 +713,6 @@ await test('A synced vault opens on a fresh install', async () => {
   await page.evaluate(async () => {
     await chrome.storage.local.clear();
     await chrome.storage.session.clear();
-    await chrome.storage.local.set({ settings: { previewDebug: false } });
   });
   await page.evaluate((s) => chrome.storage.sync.set(s), synced);
   await open();
@@ -873,24 +870,6 @@ await test('A failed save shows an error, and retrying saves once', async () => 
   await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Retry me'); await a.persist(); });
 });
 
-await test('Testing panel lists what was found, or why nothing was read', async () => {
-  await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previewDebug: true }); });
-  await app((a) => a.go('save', { title: 'Debug me', url: 'https://debug.example.com/' }));
-  await page.locator('form button[type=submit]').click();
-  await page.waitForSelector('.debug-panel');
-  const panel = await page.locator('.debug-panel').innerText();
-  assert.ok(panel.includes('https://debug.example.com/') && panel.includes('Only the page you are on can be read'), panel);
-  await page.locator('.debug-panel').getByRole('button', { name: 'Close' }).click();
-  assert.equal(await page.locator('.debug-panel').count(), 0);
-  await app(async (a) => {
-    const v = await import('./js/vault.js');
-    a.settings = await v.setSettings({ previewDebug: false });
-    a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Debug me');
-    await a.persist();
-    a.refresh();
-  });
-});
-
 const FIXTURES = { big: 'docs/screenshots/hero.png', mid: 'docs/screenshots/decoy.png', small: 'icons/128.png' };
 await context.route('https://img.test/**', (route) => {
   const name = new URL(route.request().url()).pathname.split('/').pop().replace(/\.png$/, '');
@@ -911,6 +890,7 @@ await test('Go fullscreen opens the library in its own fullscreen window', async
   await full.waitForSelector('.fs-table');
   assert.match(full.url(), /popup\.html\?tab&full$/);
   page = full;
+  await page.setViewportSize({ width: 1440, height: 900 });
   const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
   assert.equal(await page.locator('.fs-rows .fs-row').count(), d.bookmarks.length);
   assert.ok(await page.evaluate(() => document.activeElement?.type === 'search'));
@@ -927,49 +907,62 @@ await test('Fullscreen: the folder sidebar filters the list', async () => {
   await page.locator('.fs-folders .fs-side-item', { hasText: 'All bookmarks' }).click();
 });
 
-await test('Fullscreen: hovering the eye shows the saved preview image and logs the link', async () => {
+await test('Fullscreen: rows show the site’s icon, or its address’s favicon', async () => {
   await app(async (a) => {
-    a.data.bookmarks[0].preview = { url: 'https://img.test/big.png', width: 1812, height: 978, sourceTag: 'og:image', isHighRes: true, icon: null };
+    a.data.bookmarks[0].preview = { candidates: [], icon: 'https://img.test/small.png' };
+    await a.persist();
+    a.refresh();
+  });
+  const title = await app((a) => a.data.bookmarks[0].title);
+  const row = page.locator('.fs-rows .fs-row', { hasText: title });
+  await row.locator('img.site-icon').evaluate((img) => img.decode());
+  assert.equal(await row.locator('img.site-icon').getAttribute('src'), 'https://img.test/small.png');
+  const other = await app((a) => a.data.bookmarks[1].url);
+  const src = await page.locator('.fs-rows .fs-row', { hasText: await app((a) => a.data.bookmarks[1].title) }).locator('.avatar > *').evaluate((el) => el.getAttribute('src') || 'letter');
+  assert.ok(src === 'letter' || src === `${new URL(other).origin}/favicon.ico`, src);
+});
+
+await test('Fullscreen: Thumbnails shows page images, and icons when there is none', async () => {
+  await app(async (a) => {
+    a.data.bookmarks[0].preview = { candidates: [{ url: 'https://img.test/big.png', source: 'og:image', width: null, height: null }], icon: null };
     delete a.data.bookmarks[1].preview;
     await a.persist();
     a.refresh();
   });
-  const logs = [];
-  const listen = (m) => m.type() === 'info' && logs.push(m.text());
-  page.on('console', listen);
-  const first = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[0].title)) });
-  await first.locator('.fs-eye').hover();
-  await page.waitForSelector('.pv-card .pv-img');
-  page.off('console', listen);
-  const b0 = await app((a) => a.data.bookmarks[0]);
-  assert.ok(logs.some((l) => l.includes(`hover: ${b0.title} → ${b0.url}`)), logs.join('\n'));
-  assert.ok(logs.some((l) => l.includes('showing https://img.test/big.png')), logs.join('\n'));
-  assert.ok(await page.locator('.pv-card').innerText().then((t) => t.includes('1812 × 978')));
-  await page.mouse.move(5, 5);
-  await settle(150);
-  assert.equal(await page.locator('.pv-card').count(), 0);
+  await page.getByRole('button', { name: 'Thumbnails' }).click();
+  await page.waitForSelector('.fs-grid .fs-card .thumb-img');
+  const titles = await app((a) => a.data.bookmarks.slice(0, 2).map((b) => b.title));
+  assert.equal(await page.locator('.fs-grid .fs-card').count(), await app((a) => a.data.bookmarks.length));
+  assert.equal(await page.locator('.fs-card', { hasText: titles[0] }).locator('.thumb-img').getAttribute('src'), 'https://img.test/big.png');
+  assert.equal(await page.locator('.fs-card', { hasText: titles[1] }).locator('.thumb-mark').count(), 1);
+  assert.equal(await page.locator('.fs-card').first().getByRole('button', { name: /^More for/ }).count(), 1);
+  assert.equal(await page.evaluate(() => chrome.storage.local.get('settings').then((r) => r.settings.fullView)), 'grid');
 });
 
-await test('Fullscreen: a bookmark without a preview shows its title and address', async () => {
-  const second = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[1].title)) });
-  await second.locator('.fs-eye').focus();
-  await page.waitForSelector('.pv-card');
-  assert.equal(await page.locator('.pv-card .pv-img').count(), 0);
-  assert.ok((await page.locator('.pv-card').innerText()).includes('Open this page and click the Tuckmark button'));
+await test('Fullscreen: arrow keys move between cards, V switches view', async () => {
+  await page.locator('input[type=search]').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.locator('.fs-card.active').count(), 1);
+  assert.equal(await page.locator('.fs-grid > .fs-card').nth(1).evaluate((el) => el.classList.contains('active')), true);
+  await page.keyboard.press('v');
+  await page.waitForSelector('.fs-rows .fs-row');
+  assert.equal(await page.getByRole('button', { name: 'List' }).getAttribute('aria-pressed'), 'true');
 });
 
-await test('Fullscreen: with previews off, nothing is loaded from websites', async () => {
+await test('Fullscreen: with page images off, nothing is loaded from websites', async () => {
   const requests = [];
-  const watch = (r) => r.url().startsWith('https://img.test/') && requests.push(r.url());
+  const watch = (r) => /^https:\/\//.test(r.url()) && requests.push(r.url());
   context.on('request', watch);
   await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: false }); a.refresh(); });
-  const first = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[0].title)) });
-  await first.locator('.fs-eye').hover();
-  await page.waitForSelector('.pv-card');
-  assert.ok((await page.locator('.pv-card').innerText()).includes('Link previews are off'));
+  await page.getByRole('button', { name: 'Thumbnails' }).click();
+  await page.waitForSelector('.fs-grid .fs-card .tile-letter');
   await settle();
   assert.deepEqual(requests, []);
+  assert.equal(await page.locator('.fs-grid img').count(), 0);
   context.off('request', watch);
+  await page.getByRole('button', { name: 'List' }).click();
   await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: true }); a.refresh(); });
 });
 
