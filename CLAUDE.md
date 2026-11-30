@@ -4,6 +4,7 @@
 - Keep code clean and minimal.
 - New features and layout changes go on the design canvas first, for review, before they're built.
 - Run `npm test` and `npm run test:e2e` before pushing.
+- Never push to `main`. Put every change on a new branch and open a pull request; Sharad reviews and merges it.
 
 ## graphify
 
