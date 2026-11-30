@@ -129,7 +129,9 @@ export function settings(app) {
       ),
       section('Fullscreen',
         item(text('Show link previews', 'Saves the page’s preview image address when you save, and loads the image from its website when you hover the eye'),
-          toggleSwitch('Show link previews', s.previews, (on) => update({ previews: on })))
+          toggleSwitch('Show link previews', s.previews, (on) => update({ previews: on }))),
+        item(text('Show found preview links after saving', 'For testing: lists every image address Tuckmark found on the page'),
+          toggleSwitch('Show found preview links after saving', s.previewDebug, (on) => update({ previewDebug: on })))
       ),
       section('Security',
         item(h('label', { class: 'grow', for: 'auto-lock' }, 'Auto-lock after'), autoLock),

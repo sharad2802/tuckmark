@@ -106,7 +106,10 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 ### Fullscreen and link previews
 - Press **Go fullscreen** at the top of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in your other Chrome window, so the library stays put.
-- Hover the eye in the **Preview** column to see the page's preview image. Pages saved before this feature, or saved by right-clicking a link, show the title and address instead. Save the page again to add a preview.
+- Hover the eye in the **Preview** column to see the page's preview image. Pages saved before this feature, or saved by right-clicking a link, show a hint instead. To add one, open the page and click the Tuckmark button: the preview is filled in on its own.
+- Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown when you hover.
+- To see what's happening, right-click the fullscreen window, choose **Inspect** and filter the Console by `[Tuckmark preview]`. It logs each hovered link and why an image did or didn't show.
+- **Settings → Fullscreen → Show found preview links after saving** lists every image address found on the page when you save. It's for testing and is on in this version.
 - Press **Exit fullscreen** or <kbd>Esc</kbd> to leave fullscreen.
 - **Settings → Fullscreen → Show link previews** turns previews off. Tuckmark then makes no requests to websites at all.
 
@@ -154,7 +157,7 @@ npm test             # 18 vault and encryption tests, run in Node in a few secon
 npm run test:e2e     # 90 end-to-end tests that drive the real extension in Chrome
 ```
 
-The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, the fullscreen library and its link previews (including that nothing is loaded when previews are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, the fullscreen library and its link previews (including that nothing is loaded when previews are off), the preview finder for every kind of page tag it reads, and the testing panel. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
 The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 

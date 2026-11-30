@@ -129,13 +129,13 @@ async function undoable(app, label, apply, revert) {
 export async function quickSave(app) {
   const folder = defaultFolder(app);
   if (!folder) return app.go('save', { url: app.tab.url, title: app.tab.title });
-  const bookmark = { id: uid(), title: app.tab.title, url: app.tab.url, folderId: folder.id, createdAt: Date.now(), visits: 0 };
+  const preview = await app.previewFor(app.tab.url);
+  const bookmark = { id: uid(), title: app.tab.title, url: app.tab.url, folderId: folder.id, createdAt: Date.now(), visits: 0, ...(preview && { preview }) };
   await undoable(app,
     { text: `Saved to ${folder.name}`, change: () => app.go('save', { id: bookmark.id }) },
     () => { app.data.bookmarks.push(bookmark); app.data.prefs.lastFolderId = folder.id; },
     () => { app.data.bookmarks = app.data.bookmarks.filter((b) => b.id !== bookmark.id); }
   );
-  app.attachPreview(bookmark);
 }
 
 export function removeBookmark(app, bookmark) {

@@ -85,3 +85,12 @@ Selected **A**, following the user's spec with these changes:
 - A real toolbar click in Google Chrome (automation can't grant `activeTab`).
 - Whether adding `scripting` shows an install warning.
 - How the window looks in true fullscreen: headless Chromium reports the window as normal.
+
+## 1.2.1 — previews that actually appear
+
+Reported: thumbnails missing after installing 1.2.0.
+
+- Found: pages were read *after* the bookmark was saved, and the image was measured inside the page for up to 3 s. Closing the popup in that time lost the preview. Bookmarks saved before 1.2.0 had none at all.
+- Changed: the page is read before saving (capped at 1.5 s), every image address found is stored, and images are measured only when you hover. Opening the popup on a saved page with no preview fills it in.
+- Fixed: measured sizes are cached per image, not per result, so one image found through two tags keeps the right source.
+- Checked: capture on a page with a strict `img-src 'self'` policy took 17 ms; a logo image was skipped and the og:image (1812 × 978) was shown.

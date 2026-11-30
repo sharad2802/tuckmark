@@ -1,6 +1,7 @@
 import { h, icon, segmented, domainOf, initial, relativeDay } from '../ui.js';
 import { MARKS, removeBookmark, syncStatus, lockTimer } from './library.js';
 import { addFolder } from './save.js';
+import { resolvePreview } from '../preview.js';
 
 function matches(b, q) {
   if (!q) return true;
@@ -22,6 +23,7 @@ async function setFullscreen(on) {
 }
 
 function previewCard(app, b) {
+  const say = (...args) => console.info('[Tuckmark preview]', ...args);
   const info = h('div', { class: 'pv-info' },
     h('span', { class: 'strong ellipsis block' }, b.title),
     h('small', { class: 'muted ellipsis block' }, domainOf(b.url))
@@ -36,21 +38,31 @@ function previewCard(app, b) {
     card.replaceChildren(h('div', { class: 'pv-blank' }, mark), info, h('small', { class: 'muted pv-note' }, note));
   };
 
+  say(`hover: ${b.title} → ${b.url}`);
   if (!app.settings.previews) {
+    say(`${b.title}: link previews are off in Settings`);
     noImage('Link previews are off in Settings');
-  } else if (!b.preview?.url) {
-    noImage(b.preview ? 'No preview image on this page' : 'Save this page again to get a preview');
-  } else {
-    const img = h('img', { class: 'pv-img', alt: `Preview image for ${b.title}`, referrerPolicy: 'no-referrer', decoding: 'async' });
-    const loading = h('div', { class: 'pv-loading' }, h('span', { class: 'spinner' }), 'Loading preview…');
-    card.replaceChildren(loading, info);
-    img.addEventListener('load', () => {
-      const size = b.preview.width && b.preview.height ? ` · ${b.preview.width} × ${b.preview.height}` : '';
-      card.replaceChildren(img, info, h('small', { class: 'muted pv-note' }, `From the page’s preview image${size}`));
-    });
-    img.addEventListener('error', () => noImage('The preview image is no longer available'));
-    img.src = b.preview.url;
+    return card;
   }
+  if (!b.preview) {
+    say(`${b.title}: no preview saved yet. Open this page and click the Tuckmark button to add one`);
+    noImage('Open this page and click the Tuckmark button to add a preview');
+    return card;
+  }
+  if (!b.preview.candidates?.length && !b.preview.url) {
+    say(`${b.title}: the page had no preview image`, b.preview);
+    noImage('No preview image on this page');
+    return card;
+  }
+
+  card.replaceChildren(h('div', { class: 'pv-loading' }, h('span', { class: 'spinner' }), 'Loading preview…'), info);
+  resolvePreview(b.preview, { title: b.title }).then((hit) => {
+    if (!card.isConnected) return;
+    if (!hit) return noImage('The preview image couldn’t be loaded');
+    const img = h('img', { class: 'pv-img', src: hit.url, alt: `Preview image for ${b.title}`, referrerPolicy: 'no-referrer' });
+    const size = hit.width && hit.height ? ` · ${hit.width} × ${hit.height}` : '';
+    card.replaceChildren(img, info, h('small', { class: 'muted pv-note' }, `From the page’s preview image${size}`));
+  });
   return card;
 }
 

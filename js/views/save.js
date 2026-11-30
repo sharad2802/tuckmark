@@ -91,10 +91,11 @@ export function save(app) {
     }
     const title = name.value.trim() || link.hostname;
     const target = editing || app.data.bookmarks.find((b) => b.id === draftId);
+    const preview = target?.preview && target.url === link.href ? null : await app.previewFor(link.href);
     if (target) {
-      Object.assign(target, { title, url: link.href, folderId, updatedAt: Date.now() });
+      Object.assign(target, { title, url: link.href, folderId, updatedAt: Date.now(), ...(preview && { preview }) });
     } else {
-      app.data.bookmarks.push({ id: draftId, title, url: link.href, folderId, createdAt: Date.now(), visits: 0 });
+      app.data.bookmarks.push({ id: draftId, title, url: link.href, folderId, createdAt: Date.now(), visits: 0, ...(preview && { preview }) });
     }
     prefs.lastFolderId = folderId;
     try {
@@ -105,7 +106,6 @@ export function save(app) {
     }
     app.toast(editing ? 'Bookmark updated' : 'Saved to your vault');
     app.go('library');
-    app.attachPreview(app.data.bookmarks.find((b) => b.id === (editing ? editing.id : draftId)));
   }
 
   async function remove() {

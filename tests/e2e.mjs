@@ -23,7 +23,7 @@ async function test(name, fn) {
   } catch (e) {
     if (process.env.SHOTS) await page?.screenshot({ path: join(process.env.SHOTS, `${results.length}.png`) }).catch(() => {});
     results.push({ name, ok: false, error: e.message.split('\n')[0] });
-    console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`);
+    console.log(`  ✗ ${name}\n      ${process.env.SHOTS ? e.message : e.message.split('\n')[0]}`);
   }
 }
 
@@ -93,6 +93,8 @@ async function save(title, url, folder, newFolder) {
 const data = () => app((a) => a.data);
 
 console.log('\nTuckmark end-to-end tests\n');
+await open();
+await page.evaluate(() => chrome.storage.local.set({ settings: { previewDebug: false } }));
 await open();
 
 let recoveryCode;
@@ -713,6 +715,7 @@ await test('A synced vault opens on a fresh install', async () => {
   await page.evaluate(async () => {
     await chrome.storage.local.clear();
     await chrome.storage.session.clear();
+    await chrome.storage.local.set({ settings: { previewDebug: false } });
   });
   await page.evaluate((s) => chrome.storage.sync.set(s), synced);
   await open();
@@ -870,6 +873,24 @@ await test('A failed save shows an error, and retrying saves once', async () => 
   await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Retry me'); await a.persist(); });
 });
 
+await test('Testing panel lists what was found, or why nothing was read', async () => {
+  await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previewDebug: true }); });
+  await app((a) => a.go('save', { title: 'Debug me', url: 'https://debug.example.com/' }));
+  await page.locator('form button[type=submit]').click();
+  await page.waitForSelector('.debug-panel');
+  const panel = await page.locator('.debug-panel').innerText();
+  assert.ok(panel.includes('https://debug.example.com/') && panel.includes('Only the page you are on can be read'), panel);
+  await page.locator('.debug-panel').getByRole('button', { name: 'Close' }).click();
+  assert.equal(await page.locator('.debug-panel').count(), 0);
+  await app(async (a) => {
+    const v = await import('./js/vault.js');
+    a.settings = await v.setSettings({ previewDebug: false });
+    a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Debug me');
+    await a.persist();
+    a.refresh();
+  });
+});
+
 const FIXTURES = { big: 'docs/screenshots/hero.png', mid: 'docs/screenshots/decoy.png', small: 'icons/128.png' };
 await context.route('https://img.test/**', (route) => {
   const name = new URL(route.request().url()).pathname.split('/').pop().replace(/\.png$/, '');
@@ -906,16 +927,23 @@ await test('Fullscreen: the folder sidebar filters the list', async () => {
   await page.locator('.fs-folders .fs-side-item', { hasText: 'All bookmarks' }).click();
 });
 
-await test('Fullscreen: hovering the eye shows the saved preview image', async () => {
+await test('Fullscreen: hovering the eye shows the saved preview image and logs the link', async () => {
   await app(async (a) => {
     a.data.bookmarks[0].preview = { url: 'https://img.test/big.png', width: 1812, height: 978, sourceTag: 'og:image', isHighRes: true, icon: null };
     delete a.data.bookmarks[1].preview;
     await a.persist();
     a.refresh();
   });
+  const logs = [];
+  const listen = (m) => m.type() === 'info' && logs.push(m.text());
+  page.on('console', listen);
   const first = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[0].title)) });
   await first.locator('.fs-eye').hover();
   await page.waitForSelector('.pv-card .pv-img');
+  page.off('console', listen);
+  const b0 = await app((a) => a.data.bookmarks[0]);
+  assert.ok(logs.some((l) => l.includes(`hover: ${b0.title} → ${b0.url}`)), logs.join('\n'));
+  assert.ok(logs.some((l) => l.includes('showing https://img.test/big.png')), logs.join('\n'));
   assert.ok(await page.locator('.pv-card').innerText().then((t) => t.includes('1812 × 978')));
   await page.mouse.move(5, 5);
   await settle(150);
@@ -927,7 +955,7 @@ await test('Fullscreen: a bookmark without a preview shows its title and address
   await second.locator('.fs-eye').focus();
   await page.waitForSelector('.pv-card');
   assert.equal(await page.locator('.pv-card .pv-img').count(), 0);
-  assert.ok((await page.locator('.pv-card').innerText()).includes('Save this page again to get a preview'));
+  assert.ok((await page.locator('.pv-card').innerText()).includes('Open this page and click the Tuckmark button'));
 });
 
 await test('Fullscreen: with previews off, nothing is loaded from websites', async () => {
@@ -960,9 +988,10 @@ await test('Fullscreen: locking elsewhere locks the fullscreen window', async ()
 
 async function preview(html, base = 'https://site.test/articles/one') {
   return page.evaluate(async ([markup, url]) => {
-    const { findPreview } = await import('./js/preview.js');
+    const { findPreview, cleanPreview, resolvePreview } = await import('./js/preview.js');
     const doc = new DOMParser().parseFromString(markup, 'text/html');
-    return findPreview(doc, url, 3000);
+    const saved = cleanPreview(findPreview(doc, url));
+    return { ...((await resolvePreview(saved, { title: 'test', wait: 3000 })) || {}), icon: saved.icon };
   }, [html, base]);
 }
 
@@ -1019,8 +1048,8 @@ await test('Preview: unsafe or unknown values are dropped before saving', async 
       cleanPreview({ url: 'https://img.test/a.png', width: -5, height: 'x', sourceTag: 'evil', isHighRes: 'yes', icon: 'http://x/y.png' })
     ];
   });
-  assert.equal(clean[0], null);
-  assert.deepEqual(clean[1], { url: 'https://img.test/a.png', width: null, height: null, sourceTag: null, isHighRes: false, icon: null });
+  assert.deepEqual(clean[0], { candidates: [], icon: null, checked: true });
+  assert.deepEqual(clean[1], { candidates: [{ url: 'https://img.test/a.png', source: null, width: null, height: null }], icon: null });
 });
 
 await test('No page errors during the whole run', async () => {
