@@ -1,13 +1,13 @@
-import { h, icon, field, relativeDay, SAVE_FAILED } from '../ui.js';
+import { h, icon, field, relativeDay, dropMenu, SAVE_FAILED } from '../ui.js';
 import * as vault from '../vault.js';
 import { uid } from '../defaults.js';
 import { brandBar, sectionTabs, footer, searchBox } from './library.js';
 import { addFolder } from './save.js';
-import { noteBody, progress } from './note-body.js';
+import { noteBody, progress, MARKERS } from './note-body.js';
 import { fsShell } from './shell.js';
 
 function preview(body) {
-  return body.replace(/^- \[[ x]\] /gm, '').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim();
+  return body.replace(MARKERS, '').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 export function notes(app) {
@@ -49,7 +49,7 @@ export function notes(app) {
   return h('div', { class: 'page' },
     brandBar(app),
     sectionTabs(app, 'notes'),
-    h('div', { class: 'pad-x toolbar-row' },
+    h('div', { class: 'pad-x search-row toolbar-row' },
       searchBox('Search notes', app.noteQuery, (q) => { app.noteQuery = q; fill(); }),
       h('button', { class: 'btn small primary', onClick: () => app.go('noteEdit', {}) }, icon('plus', 16), 'New note')
     ),
@@ -57,6 +57,8 @@ export function notes(app) {
     footer(app)
   );
 }
+
+const FONTS = [['sans', 'Sans'], ['serif', 'Serif'], ['mono', 'Mono']];
 
 export function noteEdit(app) {
   const data = app.data;
@@ -77,7 +79,7 @@ export function noteEdit(app) {
 
   const countWords = () => {
     words.textContent = progress(text) || (() => {
-      const n = text.replace(/^- \[[ x]\] /gm, '').trim().split(/\s+/).filter(Boolean).length;
+      const n = text.replace(MARKERS, '').trim().split(/\s+/).filter(Boolean).length;
       return `${n} ${n === 1 ? 'word' : 'words'}`;
     })();
   };
@@ -109,33 +111,54 @@ export function noteEdit(app) {
     timer = setTimeout(store, 500);
   }
 
-  const select = h('select', { class: 'select', 'aria-label': 'Folder' },
-    data.folders.map((f) => h('option', { value: f.id, selected: f.id === note.folderId }, f.name)),
-    h('option', { value: '__new' }, '+ New folder')
-  );
-  select.addEventListener('change', () => {
-    if (select.value !== '__new') {
-      note.folderId = select.value;
-      data.prefs.lastFolderId = select.value;
-      changed();
-      return;
-    }
+  const folderName = () => data.folders.find((f) => f.id === note.folderId)?.name || 'No folder';
+  const folderBtn = h('button', { type: 'button', class: 'btn small folder-btn', 'aria-haspopup': 'menu', 'aria-label': `Folder: ${folderName()}` },
+    icon('folder', 14), h('span', { class: 'ellipsis' }, folderName()), h('span', { class: 'chev' }, icon('chevron', 14)));
+
+  function moveTo(folder) {
+    note.folderId = folder.id;
+    data.prefs.lastFolderId = folder.id;
+    folderBtn.setAttribute('aria-label', `Folder: ${folder.name}`);
+    folderBtn.children[1].textContent = folder.name;
+    folderRow.replaceChildren();
+    changed();
+  }
+
+  function newFolder() {
     const input = h('input', { class: 'input', placeholder: 'Folder name', maxLength: 40 });
-    const create = () => {
-      if (!input.value.trim()) return;
-      const folder = addFolder(app, input.value);
-      note.folderId = folder.id;
-      data.prefs.lastFolderId = folder.id;
-      changed();
-      app.go('noteEdit', { id: note.id });
-    };
+    const create = () => input.value.trim() && moveTo(addFolder(app, input.value));
     input.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), create()));
     folderRow.replaceChildren(h('div', { class: 'inline-form' }, field('New folder', input),
       h('button', { type: 'button', class: 'btn small primary', onClick: create }, 'Create'),
-      h('button', { type: 'button', class: 'link small', onClick: () => { folderRow.replaceChildren(); select.value = note.folderId; } }, 'Cancel')
+      h('button', { type: 'button', class: 'link small', onClick: () => folderRow.replaceChildren() }, 'Cancel')
     ));
     input.focus();
-  });
+  }
+
+  folderBtn.addEventListener('click', () => dropMenu(folderBtn, 'Move to folder', [
+    ...data.folders.map((f) => ({ label: f.name, on: f.id === note.folderId, lead: icon('folder', 16), run: () => moveTo(f) })),
+    '-',
+    { label: 'New folder…', lead: icon('plus', 16), run: newFolder }
+  ]));
+
+  const editor = h('div', { class: `note-editor font-${note.font || 'sans'}` });
+  const fontBtn = h('button', { type: 'button', class: 'font-btn', 'aria-haspopup': 'menu' });
+  const paintFont = () => {
+    const name = FONTS.find(([id]) => id === (note.font || 'sans'))[1];
+    fontBtn.setAttribute('aria-label', `Font: ${name}`);
+    fontBtn.replaceChildren(h('span', { class: `aa font-${note.font || 'sans'}` }, 'Aa'), name, icon('chevron', 12));
+    editor.className = `note-editor font-${note.font || 'sans'}`;
+  };
+  paintFont();
+  fontBtn.addEventListener('click', () => dropMenu(fontBtn, 'Font', FONTS.map(([id, name]) => ({
+    label: name, on: id === (note.font || 'sans'), lead: h('span', { class: `aa font-${id}` }, 'Aa'),
+    run: () => {
+      if (id === 'sans') delete note.font;
+      else note.font = id;
+      paintFont();
+      changed();
+    }
+  }))));
 
   async function remove() {
     clearTimeout(timer);
@@ -178,26 +201,36 @@ export function noteEdit(app) {
   countWords();
 
   const tool = (label, name, run) => h('button', { type: 'button', class: 'icon-btn small', 'aria-label': label, title: label, onClick: run }, name);
+  const sep = () => h('span', { class: 'tool-sep' });
+
+  editor.append(
+    title,
+    h('div', { class: 'note-tools' },
+      tool('Bold', h('b', null, 'B'), () => body.wrap('**')),
+      tool('Italic', h('i', null, 'I'), () => body.wrap('_')),
+      sep(),
+      tool('Bulleted list', icon('bullets', 16), () => body.toggle('bullet')),
+      tool('Numbered list', icon('numbers', 16), () => body.toggle('number')),
+      tool('Checklist', icon('checklist', 16), () => body.toggle('check')),
+      sep(),
+      tool('Link', icon('link', 16), () => body.wrap('[', '](https://)')),
+      h('span', { class: 'grow' }),
+      fontBtn
+    ),
+    body.el
+  );
 
   return h('div', { class: 'page' },
     h('header', { class: 'bar' },
       !app.full && h('button', { class: 'icon-btn', 'aria-label': 'Back to notes', onClick: back }, icon('back')),
-      select,
+      folderBtn,
       h('span', { class: 'grow' }),
       !app.inTab && h('button', { type: 'button', class: 'btn small', onClick: openInTab }, icon('open', 14), 'Open in a tab'),
       deleteBtn
     ),
     folderRow,
-    h('div', { class: 'note-editor' },
-      title,
-      h('div', { class: 'note-tools' },
-        tool('Bold', h('b', null, 'B'), () => body.wrap('**')),
-        tool('Italic', h('i', null, 'I'), () => body.wrap('_')),
-        tool('Checklist', icon('checklist', 16), () => body.toggleCheck()),
-        tool('Link', icon('link', 16), () => body.wrap('[', '](https://)'))
-      ),
-      body.el
-    ),
+    editor,
+
     h('footer', { class: 'foot', role: 'status' },
       h('span', { class: 'foot-icon' }, icon('lock', 14)),
       status,

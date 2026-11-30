@@ -368,6 +368,7 @@ await test('Open mode is remembered between opens', async () => {
 await test('Turning off "remember" resets to Normal', async () => {
   await app((a) => a.go('settings'));
   await page.getByRole('switch', { name: 'Remember open mode' }).click();
+  await page.waitForSelector('[role=switch][aria-label="Remember open mode"][aria-checked=false]');
   await open();
   assert.equal(await page.getByRole('radio', { name: 'Normal' }).getAttribute('aria-checked'), 'true');
   await app((a) => a.go('settings'));
@@ -381,6 +382,73 @@ await test('Popup: the open-mode switch sits in the tab row, and key hints show 
   await page.locator('input[type=search]').fill('a');
   assert.equal(await page.locator('.keys').isVisible(), true);
   await page.locator('input[type=search]').fill('');
+});
+
+const rowTitles = () => page.locator('.list .row-main .grow > span').allInnerTexts();
+const sortBy = async (name) => {
+  await page.locator('.sort-btn').click();
+  await page.getByRole('menuitemradio', { name }).click();
+  await settle();
+};
+
+await test('Popup: Go fullscreen sits in the footer, not the header', async () => {
+  assert.equal(await page.locator('header .go-full').count(), 0);
+  assert.equal(await page.locator('footer.foot').getByRole('button', { name: 'Go fullscreen' }).count(), 1);
+  assert.equal(await page.locator('.logo svg .hole').count(), 1, 'keyhole ribbon logo');
+});
+
+await test('Sort: Name A–Z and Z–A, remembered between opens', async () => {
+  await sortBy('Name A–Z');
+  const titles = await rowTitles();
+  assert.deepEqual(titles, [...titles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+  await open();
+  assert.equal(await page.locator('.sort-btn').getAttribute('aria-label'), 'Sort: Name A–Z');
+  await sortBy('Name Z–A');
+  assert.deepEqual(await rowTitles(), [...titles].reverse());
+});
+
+await test('Sort: My order starts newest first and the arrow keys move a bookmark', async () => {
+  await sortBy('My order');
+  const d = await data();
+  const newest = [...d.bookmarks].sort((a, b) => b.createdAt - a.createdAt).map((b) => b.title);
+  assert.deepEqual(await rowTitles(), newest);
+  await page.getByRole('button', { name: `Move ${newest[0]}` }).focus();
+  await page.keyboard.press('ArrowDown');
+  await settle();
+  assert.deepEqual((await rowTitles()).slice(0, 2), [newest[1], newest[0]]);
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), `Move ${newest[0]}`);
+  await open();
+  assert.deepEqual((await rowTitles()).slice(0, 2), [newest[1], newest[0]], 'order is saved');
+});
+
+await test('Sort: drag a bookmark to a new place in My order', async () => {
+  const before = await rowTitles();
+  await page.getByRole('button', { name: `Move ${before[2]}` }).dragTo(page.locator('.list .row').first(), { targetPosition: { x: 40, y: 4 } });
+  await settle();
+  assert.deepEqual(await rowTitles(), [before[2], before[0], before[1], ...before.slice(3)]);
+  assert.equal(await page.locator('.grip').count(), before.length);
+  await page.locator('input[type=search]').fill('a');
+  assert.equal(await page.locator('.grip').count(), 0, 'no dragging while searching');
+  await page.locator('input[type=search]').fill('');
+  await sortBy('Recently opened');
+  assert.equal(await page.locator('.grip').count(), 0);
+});
+
+await test('Popup: an empty folder offers to save here or show all', async () => {
+  await app(async (a) => { a.data.folders.push({ id: 'empty-folder', name: 'Someday' }); await a.persist(); a.refresh(); });
+  await page.locator('.chip', { hasText: 'Someday' }).click();
+  await waitText('Nothing in Someday yet');
+  await button('Show all').click();
+  assert.match(await page.locator('.chip.on').innerText(), /^All\s/);
+  await app(async (a) => { a.data.folders = a.data.folders.filter((f) => f.id !== 'empty-folder'); await a.persist(); a.refresh(); });
+});
+
+await test('Notes: the search box sits below the tabs, not on them', async () => {
+  await page.getByRole('button', { name: 'Notes', exact: true }).click();
+  const tabs = await page.locator('.tabs').boundingBox();
+  const search = await page.locator('.search').boundingBox();
+  assert.ok(search.y - (tabs.y + tabs.height) >= 8, `gap ${search.y - (tabs.y + tabs.height)}`);
+  await page.getByRole('button', { name: 'Bookmarks', exact: true }).click();
 });
 
 await test('Notes: an empty note is not saved', async () => {
@@ -419,8 +487,52 @@ await test('Notes: checklist items are real checkboxes', async () => {
   assert.match(await page.locator('footer.foot').innerText(), /1 of 2 done/);
 });
 
+await test('Notes: bulleted and numbered lists', async () => {
+  await page.getByLabel('Checklist item').last().press('End');
+  await page.getByLabel('Checklist item').last().press('Enter');
+  await page.getByLabel('Checklist item').last().press('Enter');
+  await page.getByLabel('Note text').last().fill('Pack');
+  await page.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.getByLabel('Bulleted item').last().press('End');
+  await page.getByLabel('Bulleted item').last().press('Enter');
+  await page.getByLabel('Bulleted item').last().fill('Charger');
+  await page.getByLabel('Bulleted item').last().press('Enter');
+  await page.getByLabel('Bulleted item').last().press('Enter');
+  await page.getByLabel('Note text').last().fill('Days');
+  await page.getByRole('button', { name: 'Numbered list' }).click();
+  await page.getByLabel('Numbered item').last().press('Enter');
+  await page.getByLabel('Numbered item').last().fill('Old Goa');
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  assert.match((await data()).notes[0].body, /- \[x\] Book tickets\n- Pack\n- Charger\n1\. Days\n2\. Old Goa$/);
+  assert.deepEqual(await page.locator('.list-item.number .item-mark').allInnerTexts(), ['1.', '2.']);
+  assert.match(await page.locator('footer.foot').innerText(), /1 of 2 done/, 'lists are not counted as checklist items');
+});
+
+await test('Notes: each note keeps its own font', async () => {
+  await page.getByRole('button', { name: 'Font: Sans' }).click();
+  await page.getByRole('menuitemradio', { name: 'Serif' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('Saved · encrypted'), null, { timeout: 5000 });
+  assert.equal((await data()).notes[0].font, 'serif');
+  assert.match(await page.getByLabel('Title').evaluate((el) => getComputedStyle(el).fontFamily), /Georgia/);
+  await page.getByRole('button', { name: 'Font: Serif' }).click();
+  await page.getByRole('menuitemradio', { name: 'Sans' }).click();
+  await settle(800);
+  assert.equal((await data()).notes[0].font, undefined);
+});
+
+await test('Notes: the folder menu moves the note', async () => {
+  const d = await data();
+  const target = d.folders.find((f) => f.id !== d.notes[0].folderId);
+  await page.getByRole('button', { name: /^Folder: / }).click();
+  await page.getByRole('menuitemradio', { name: target.name }).click();
+  await settle(800);
+  assert.equal((await data()).notes[0].folderId, target.id);
+  assert.equal(await page.getByRole('button', { name: /^Folder: / }).getAttribute('aria-label'), `Folder: ${target.name}`);
+});
+
 await test('Notes: move to a new folder from the editor', async () => {
-  await page.getByLabel('Folder', { exact: true }).selectOption('__new');
+  await page.getByRole('button', { name: /^Folder: / }).click();
+  await page.getByRole('menuitem', { name: 'New folder…' }).click();
   await page.getByLabel('New folder').fill('Planning');
   await button('Create').click();
   await settle(800);
@@ -1086,6 +1198,33 @@ await test('Fullscreen: Notes shows the list beside the open note', async () => 
   await app(async (a) => { a.data.notes = a.data.notes.filter((n) => n.title !== 'Fullscreen note'); await a.persist(); });
   await page.locator('.fs-nav .fs-side-item', { hasText: 'Bookmarks' }).click();
   await page.waitForSelector('.fs-table');
+});
+
+await test('Fullscreen: an empty folder explains itself and offers Add bookmark', async () => {
+  await page.locator('.fs-folders .fs-side-item', { hasText: 'Planning' }).click();
+  await waitText('Nothing in Planning yet');
+  assert.equal(await page.locator('.fs-header').isVisible(), false);
+  await button('Add bookmark').last().click();
+  assert.equal(await page.getByRole('radio', { name: /^Planning/ }).getAttribute('aria-checked'), 'true');
+  await page.locator('.fs-side-item', { hasText: 'All bookmarks' }).click();
+  await page.waitForSelector('.fs-table');
+});
+
+await test('Fullscreen: sort menu, and dragging a card in My order', async () => {
+  await page.getByRole('button', { name: 'Thumbnails' }).click();
+  await page.locator('.fs-head .sort-btn').click();
+  await page.getByRole('menuitemradio', { name: 'My order' }).click();
+  await settle();
+  assert.match(await page.locator('.fs-head .muted').innerText(), /your order · drag to rearrange/);
+  const titles = () => page.locator('.fs-card .clamp').allInnerTexts();
+  const before = await titles();
+  await page.getByRole('button', { name: `Move ${before[0]}` }).dragTo(page.locator('.fs-card').nth(2), { targetPosition: { x: 200, y: 60 } });
+  await settle();
+  assert.deepEqual((await titles()).slice(0, 3), [before[1], before[2], before[0]]);
+  await page.locator('.fs-head .sort-btn').click();
+  await page.getByRole('menuitemradio', { name: 'Recently opened' }).click();
+  await settle();
+  assert.equal(await page.locator('.fs-card .grip').count(), 0);
 });
 
 await test('Fullscreen: locking elsewhere locks the fullscreen window', async () => {

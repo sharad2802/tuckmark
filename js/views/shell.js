@@ -1,4 +1,4 @@
-import { h, icon, segmented } from '../ui.js';
+import { h, icon, segmented, logoMark } from '../ui.js';
 import { MARKS, syncStatus, lockTimer } from './library.js';
 import { addFolder } from './save.js';
 
@@ -76,7 +76,7 @@ export function fsShell(app, { nav, search, main }) {
   const page = h('div', { class: 'fs' },
     h('aside', { class: 'fs-side', 'aria-label': 'Library' },
       h('div', { class: 'fs-brand' },
-        h('div', { class: `logo ${app.win.incognito ? 'violet' : ''}` }, icon('lock', 16), mark && !app.win.incognito && h('span', { class: 'mark', style: `background:${mark}` })),
+        h('div', { class: `logo ${app.win.incognito ? 'violet' : ''}` }, app.win.incognito ? icon('incognito', 16) : logoMark(22), mark && !app.win.incognito && h('span', { class: 'mark', style: `background:${mark}` })),
         h('span', { class: 'bar-title' }, 'Tuckmark')
       ),
       h('nav', { class: 'fs-nav', 'aria-label': 'Sections' },

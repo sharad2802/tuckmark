@@ -15,7 +15,7 @@ export function save(app) {
   const editing = app.params.id && app.data.bookmarks.find((b) => b.id === app.params.id);
   const prefs = app.data.prefs;
   const state = {
-    picked: editing ? editing.folderId : app.data.folders.some((f) => f.id === prefs.lastFolderId) ? prefs.lastFolderId : app.data.folders[0]?.id,
+    picked: editing ? editing.folderId : [app.params.folderId, prefs.lastFolderId].find((id) => app.data.folders.some((f) => f.id === id)) || app.data.folders[0]?.id,
     creating: app.data.folders.length === 0,
     newName: ''
   };

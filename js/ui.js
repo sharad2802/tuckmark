@@ -32,6 +32,11 @@ const PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   checklist: '<path d="m4 7 2 2 3-3M4 16l2 2 3-3M13 8h7M13 17h7"/>',
   link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+  grip: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>',
+  sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+  bullets: '<circle cx="5" cy="7" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="17" r="1.2"/><path d="M10 7h10M10 12h10M10 17h10"/>',
+  numbers: '<path d="M10 7h10M10 12h10M10 17h10M4 5h1.5v4M4 9h3M4 15.5a1.5 1.5 0 1 1 2.6 1L4 19h3"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>'
 };
 
@@ -47,6 +52,17 @@ export function icon(name, size = 18) {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = PATHS[name];
+  return svg;
+}
+
+// Keyhole ribbon: a bookmark with a keyhole cut into it.
+export function logoMark(size) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('viewBox', '0 0 96 96');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<path d="M28 12h40v74L48 71 28 86z" fill="currentColor"/><g class="hole"><circle cx="48" cy="38" r="7"/><path d="M45 41h6l3 16H42z"/></g>';
   return svg;
 }
 
@@ -75,6 +91,52 @@ export function header(title, onBack, ...actions) {
     h('span', { class: 'grow' }),
     actions
   );
+}
+
+// A menu that drops below `anchor`. Items are { label, run, on, lead } or '-'.
+export function dropMenu(anchor, label, items) {
+  const open = document.querySelector('.drop');
+  open?.close();
+  if (open?.anchor === anchor) return;
+
+  const buttons = [];
+  const menu = h('div', { class: 'menu drop', role: 'menu', 'aria-label': label },
+    items.map((it) => {
+      if (it === '-') return h('hr');
+      const radio = it.on !== undefined;
+      const b = h('button', {
+        type: 'button', role: radio ? 'menuitemradio' : 'menuitem', 'aria-checked': radio ? String(it.on) : null,
+        class: it.on ? 'on' : '', onClick: () => { close(); it.run(); }
+      }, it.lead, h('span', { class: 'grow' }, it.label), it.on && icon('check', 14));
+      buttons.push(b);
+      return b;
+    })
+  );
+  const outside = (e) => !menu.contains(e.target) && !anchor.contains(e.target) && close();
+  function close() {
+    menu.remove();
+    anchor.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside, true);
+  }
+  menu.close = close;
+  menu.anchor = anchor;
+  menu.addEventListener('keydown', (e) => {
+    const i = buttons.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); anchor.focus(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+    }
+  });
+
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.top = `${r.bottom + 4}px`;
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  anchor.setAttribute('aria-expanded', 'true');
+  document.addEventListener('pointerdown', outside, true);
+  (buttons.find((b) => b.classList.contains('on')) || buttons[0]).focus();
 }
 
 let fieldCount = 0;

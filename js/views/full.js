@@ -1,5 +1,5 @@
 import { h, icon, domainOf, initial, relativeDay } from '../ui.js';
-import { removeBookmark } from './library.js';
+import { removeBookmark, sortBookmarks, sortButton, sortHint, currentSort, grip, sortable, placeAt, emptyFolder } from './library.js';
 import { fsShell } from './shell.js';
 import { resolvePreview } from '../preview.js';
 import { setSettings } from '../vault.js';
@@ -78,6 +78,8 @@ export function full(app) {
     menu.querySelector('button').focus();
   }
 
+  sortable(body, (id, to) => placeAt(app, rows.find((b) => b.id === id), rows, to));
+
   const columns = () => (view === 'grid' ? getComputedStyle(body).gridTemplateColumns.split(' ').length : 1);
 
   function highlight(i) {
@@ -90,11 +92,10 @@ export function full(app) {
 
   function fill() {
     const { folder, q } = app.ui;
-    rows = data.bookmarks
-      .filter((b) => (folder === 'all' || b.folderId === folder) && matches(b, q))
-      .sort((a, b) => (b.lastVisited || b.createdAt) - (a.lastVisited || a.createdAt));
+    rows = sortBookmarks(app, data.bookmarks.filter((b) => (folder === 'all' || b.folderId === folder) && matches(b, q)));
+    const reorder = currentSort(app) === 'mine' && !q;
     heading.textContent = q ? `Results for “${q}”` : folder === 'all' ? 'All bookmarks' : folderName(folder);
-    sub.textContent = `${rows.length} ${rows.length === 1 ? 'bookmark' : 'bookmarks'} · recently opened first`;
+    sub.textContent = `${rows.length} ${rows.length === 1 ? 'bookmark' : 'bookmarks'} · ${sortHint(app)}`;
     active = -1;
     closeMenu();
     body.className = view === 'grid' ? 'fs-grid' : 'fs-rows';
@@ -102,6 +103,17 @@ export function full(app) {
     table.classList.toggle('as-grid', view === 'grid');
     table.classList.toggle('is-empty', !rows.length);
 
+    const picked = !q && data.folders.find((f) => f.id === folder);
+    if (!rows.length && picked) {
+      body.replaceChildren(emptyFolder(app, picked, {
+        text: h('span', { class: 'block' }, `Bookmarks you save to ${picked.name} show up here. Add one now, or save pages from the toolbar while you browse.`),
+        buttons: [
+          h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', { folderId: picked.id }) }, icon('plus', 16), 'Add bookmark'),
+          h('button', { type: 'button', class: 'btn small', onClick: () => { app.ui.folder = 'all'; app.go('library'); } }, 'Show all bookmarks')
+        ]
+      }));
+      return;
+    }
     if (!rows.length) {
       body.replaceChildren(h('div', { class: 'empty' },
         h('span', null, h('strong', null, q ? `No bookmarks match “${q}”` : 'Nothing here yet'), q ? 'Try fewer words, or search all folders' : 'Add a bookmark, or pick another folder'),
@@ -115,7 +127,7 @@ export function full(app) {
       const go = h('button', { type: 'button', class: `icon-btn small ${incognito ? 'go violet' : ''}`, 'aria-label': `Open ${b.title}`, onClick: () => app.open(b) }, icon('open', 16));
       const last = b.lastVisited ? relativeDay(b.lastVisited) : 'Never';
       const item = view === 'grid'
-        ? h('article', { class: 'fs-card', role: 'listitem' },
+        ? h('article', { class: 'fs-card', role: 'listitem', 'data-id': b.id },
             h('button', { type: 'button', class: 'fs-name', title: b.url, onClick: () => app.open(b), onFocus: () => highlight(i) },
               thumbnail(app, b),
               h('span', { class: 'fs-card-title' }, siteIcon(app, b, 'inline'), h('span', { class: 'clamp' }, b.title)),
@@ -126,7 +138,7 @@ export function full(app) {
               h('span', { class: 'grow' }), go, more
             )
           )
-        : h('div', { class: 'fs-row', role: 'row' },
+        : h('div', { class: 'fs-row', role: 'row', 'data-id': b.id },
             h('div', { role: 'cell', class: 'fs-cell-name' },
               h('button', { type: 'button', class: 'fs-name', title: b.url, onClick: () => app.open(b), onFocus: () => highlight(i) },
                 h('span', { class: 'avatar' }, siteIcon(app, b)),
@@ -140,6 +152,7 @@ export function full(app) {
             h('div', { role: 'cell', class: 'fs-muted' }, last),
             h('div', { role: 'cell', class: 'fs-actions' }, go, more)
           );
+      if (reorder) (view === 'grid' ? item : item.firstChild).prepend(grip(app, item, b, rows));
       more.addEventListener('click', () => (menu && menu.parentNode === item ? closeMenu() : openMenu(item, b, more)));
       return item;
     }));
@@ -179,7 +192,8 @@ export function full(app) {
       h('div', { class: 'fs-head' },
         h('div', { class: 'grow' }, heading, sub),
         toggle,
-        h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', {}) }, icon('plus', 16), 'Add bookmark')
+        sortButton(app),
+        h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', { folderId: app.ui.folder }) }, icon('plus', 16), 'Add bookmark')
       ),
       table,
       h('div', { class: 'fs-keys' },
@@ -191,6 +205,7 @@ export function full(app) {
   });
 
   page.addEventListener('keydown', (e) => {
+    if (e.target.classList.contains('grip')) return;
     const typing = e.target.matches('input, textarea, select');
     if ((e.key === 'v' || e.key === 'V') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       setView(view === 'grid' ? 'list' : 'grid');

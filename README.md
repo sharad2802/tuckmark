@@ -41,7 +41,8 @@ Tuckmark encrypts everything on your device with a real passphrase. There are no
 | **Thumbnails** | In fullscreen, switch between List and Thumbnails. Cards show each page's image, or the site's icon when there isn't one. Only image addresses are saved, and images can be turned off |
 | **Keyboard first** | The search box is ready as soon as you unlock. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Shift</kbd>+<kbd>Enter</kbd> opens in the other mode, <kbd>/</kbd> jumps back to search |
 | **Normal / Incognito switch** | Choose where links open. Inside an incognito window, links stay there and visits aren't recorded |
-| **Encrypted notes** | Write notes with checklists and links, grouped by the same folders as your bookmarks |
+| **Your own order** | Sort by recently opened, recently added or name, or pick **My order** and drag bookmarks where you want them |
+| **Encrypted notes** | Write notes with bulleted, numbered and check lists and links, in Sans, Serif or Mono, grouped by the same folders as your bookmarks |
 | **Decoy passphrase** | Optional. A second passphrase opens a separate, harmless vault, for when someone makes you unlock |
 | **Private mark** | A coloured dot that only your real vault shows, so you always know which one you're in |
 | **Sync and backup** | Optional encrypted sync through your Google account, chosen during setup. Changes from two computers merge item by item. Encrypted `.vault` backups you can restore or merge |
@@ -103,8 +104,13 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - In an incognito window the switch is locked to Incognito, and links open right there.
 - The **⋯** button on a bookmark opens it in the other mode, lets you edit or move it, or deletes it, with **Undo**.
 
+### Sort and rearrange
+- The sort button next to the search box (and next to **Add bookmark** in fullscreen) orders bookmarks by **Recently opened**, **Recently added**, **Name A–Z**, **Name Z–A** or **My order**. Tuckmark remembers your choice.
+- In **My order**, drag a bookmark by its handle to move it, or focus the handle and use the arrow keys. New bookmarks go to the top. The order syncs with the rest of your vault.
+- An empty folder says so, and offers to save the current page there or show everything.
+
 ### Fullscreen and thumbnails
-- Press **Go fullscreen** at the top of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
+- Press **Go fullscreen** at the bottom of the popup. Tuckmark opens in its own fullscreen window with the search box ready.
 - From an incognito window, links in the fullscreen library open in incognito, without changing your default. Chrome doesn't let extension pages run inside incognito windows, so the library itself opens in a normal window; it never adds anything to your history.
 - The sidebar switches between **Bookmarks**, **Notes** and **Settings**, and every screen stays in this layout. Notes show the list beside the open note.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in the Chrome window you opened fullscreen from, so the library stays put.
@@ -117,7 +123,8 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 
 ### Notes
 - Open the **Notes** tab and press **New note**. Notes save automatically as you type.
-- Choose the folder from the menu at the top. Use the toolbar for bold, italic, checklists and links. Checklist items are real checkboxes: <kbd>Enter</kbd> adds the next one, and the footer counts what's done.
+- Choose the folder from the menu at the top, or make a new one there. Use the toolbar for bold, italic, bulleted and numbered lists, checklists and links. <kbd>Enter</kbd> adds the next list item, and <kbd>Enter</kbd> on an empty one ends the list. Checklist items are real checkboxes, and the footer counts what's done.
+- **Aa** at the end of the toolbar sets the note's font: **Sans**, **Serif** or **Mono**. Each note keeps its own.
 - For longer writing, press **Open in a tab**. Deleting a note offers **Undo**.
 
 ### Lock, back up and restore
@@ -159,7 +166,7 @@ npm test             # 18 vault and encryption tests, run in Node in a few secon
 npm run test:e2e     # 90 end-to-end tests that drive the real extension in Chrome
 ```
 
-The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, sorting and dragging into your own order, empty folders, bulleted and numbered lists, note fonts, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
 The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 

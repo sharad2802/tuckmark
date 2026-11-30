@@ -147,6 +147,7 @@ export const app = {
 const FULL_PANES = { settings: 'settings', changePassphrase: 'settings', decoy: 'settings', restore: 'settings', recovery: 'settings', save: 'bookmarks' };
 
 function render() {
+  document.querySelector('.drop')?.close();
   const view = views[app.view];
   let node = view ? view(app) : h('div');
   if (app.full) {

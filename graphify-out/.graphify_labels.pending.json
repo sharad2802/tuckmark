@@ -1,14 +1,15 @@
 {
   "0": "vault.js",
   "1": "h",
-  "2": "icon",
+  "2": "library.js",
   "3": "e2e.mjs",
   "4": "README.md",
   "5": "manifest.json",
   "6": "app.js",
   "7": "steps",
-  "8": "noteEdit",
+  "8": "noteBody",
   "9": "Improvement record",
   "10": "print.js",
-  "11": "CLAUDE.md"
+  "11": "CLAUDE.md",
+  "12": "icon"
 }

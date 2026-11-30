@@ -1,5 +1,5 @@
 import * as vault from '../vault.js';
-import { h, icon, field, passwordInput, header } from '../ui.js';
+import { h, icon, field, passwordInput, header, logoMark } from '../ui.js';
 import { meter, checkNewPassphrase } from './setup.js';
 
 function waitText(until) {
@@ -50,7 +50,7 @@ export function unlock(app) {
 
   return h('form', { class: 'page padded', onSubmit },
     h('div', { class: 'bar unlock-bar' },
-      h('div', { class: 'logo' }, icon('lock', 14)),
+      h('div', { class: 'logo' }, logoMark(18)),
       h('span', { class: 'bar-title' }, 'Tuckmark')
     ),
     h('span', { class: 'grow' }),
