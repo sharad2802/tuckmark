@@ -888,7 +888,7 @@ await test('Go fullscreen opens the library in its own fullscreen window', async
   full.on('pageerror', (e) => errors.push(e.message));
   full.on('console', (m) => ['warning', 'error'].includes(m.type()) && errors.push(m.text()));
   await full.waitForSelector('.fs-table');
-  assert.match(full.url(), /popup\.html\?tab&full$/);
+  assert.match(full.url(), /popup\.html\?tab&full&from=\d+$/);
   page = full;
   await page.setViewportSize({ width: 1440, height: 900 });
   const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
@@ -983,6 +983,20 @@ await test('Fullscreen: a bookmark saved in another tab appears without a refres
   await other.close();
   await page.locator('.fs-rows .fs-row', { hasText: 'Saved elsewhere' }).waitFor({ timeout: 3000 });
   await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.id !== 'live-1'); await a.persist(); a.refresh(); });
+});
+
+await test('Fullscreen: links open in the window fullscreen was opened from', async () => {
+  const [a, b] = await page.evaluate(async () => Promise.all([chrome.windows.create({ url: 'about:blank' }), chrome.windows.create({ url: 'about:blank' })]).then((w) => w.map((x) => x.id)));
+  await page.goto(`chrome-extension://${id}/popup.html?tab&full&from=${a}`);
+  await page.waitForSelector('.fs-table');
+  await page.evaluate((w) => chrome.windows.update(w, { focused: true }), b);
+  const before = await page.evaluate((w) => chrome.tabs.query({ windowId: w }).then((t) => t.length), a);
+  await app(async (x) => x.open(x.data.bookmarks[0], 'normal'));
+  await settle(300);
+  assert.equal(await page.evaluate((w) => chrome.tabs.query({ windowId: w }).then((t) => t.length), a), before + 1);
+  await page.evaluate(([x, y]) => Promise.all([chrome.windows.remove(x), chrome.windows.remove(y)]), [a, b]);
+  await page.goto(`chrome-extension://${id}/popup.html?tab&full`);
+  await page.waitForSelector('.fs-table');
 });
 
 await test('Fullscreen from an incognito window opens links in incognito, without changing your default', async () => {

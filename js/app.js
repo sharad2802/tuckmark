@@ -89,23 +89,9 @@ export const app = {
         this.toast('Turn on "Allow in Incognito" for this extension in chrome://extensions');
         return;
       }
-      const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
-      const existing = windows.find((w) => w.incognito);
-      if (existing) {
-        await chrome.tabs.create({ url: bookmark.url, windowId: existing.id });
-        await chrome.windows.update(existing.id, { focused: true });
-      } else {
-        await chrome.windows.create({ url: bookmark.url, incognito: true });
-      }
+      await openInWindow(bookmark.url, true, this.win.id);
     } else if (this.full) {
-      const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
-      const target = windows.find((w) => !w.incognito && w.id !== this.win.id);
-      if (target) {
-        await chrome.tabs.create({ url: bookmark.url, windowId: target.id });
-        await chrome.windows.update(target.id, { focused: true });
-      } else {
-        await chrome.windows.create({ url: bookmark.url });
-      }
+      await openInWindow(bookmark.url, false, this.win.id);
     } else {
       await chrome.tabs.create({ url: bookmark.url });
     }
@@ -113,7 +99,7 @@ export const app = {
   },
 
   async goFullscreen() {
-    const from = this.win.incognito ? '&incognito' : '';
+    const from = `&from=${this.win.id}${this.win.incognito ? '&incognito' : ''}`;
     await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab&full${from}`), state: 'fullscreen' });
     window.close();
   },
@@ -160,6 +146,15 @@ function render() {
   root.classList.toggle('wide', app.view === 'full');
   root.replaceChildren(view ? view(app) : h('div'));
   root.querySelector('[autofocus]')?.focus();
+}
+
+async function openInWindow(url, incognito, self) {
+  const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
+  const fits = windows.filter((w) => w.incognito === incognito && w.id !== self);
+  const target = fits.find((w) => w.id === Number(params.get('from'))) || fits.find((w) => w.focused) || fits[0];
+  if (!target) return chrome.windows.create({ url, incognito });
+  await chrome.tabs.create({ url, windowId: target.id });
+  await chrome.windows.update(target.id, { focused: true });
 }
 
 async function currentTab() {
