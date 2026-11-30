@@ -1,5 +1,6 @@
 import { h, icon, domainOf, initial, relativeDay } from '../ui.js';
 import { removeBookmark, sortBookmarks, sortButton, sortHint, currentSort, grip, sortable, placeAt, emptyFolder } from './library.js';
+import { tabStrip, openAll } from './tabs.js';
 import { fsShell } from './shell.js';
 import { resolvePreview } from '../preview.js';
 import { setSettings } from '../vault.js';
@@ -55,6 +56,7 @@ export function full(app) {
   const body = h('div');
   const heading = h('h1', { class: 'fs-title' });
   const sub = h('span', { class: 'muted' });
+  const openAllSlot = h('span', { class: 'fs-title-extra' });
 
   const closeMenu = () => { menu?.remove(); menu = null; };
 
@@ -95,7 +97,12 @@ export function full(app) {
     rows = sortBookmarks(app, data.bookmarks.filter((b) => (folder === 'all' || b.folderId === folder) && matches(b, q)));
     const reorder = currentSort(app) === 'mine' && !q;
     heading.textContent = q ? `Results for “${q}”` : folder === 'all' ? 'All bookmarks' : folderName(folder);
-    sub.textContent = `${rows.length} ${rows.length === 1 ? 'bookmark' : 'bookmarks'} · ${sortHint(app)}`;
+    const session = !q && data.folders.find((f) => f.id === folder)?.tabs;
+    const saved = session && new Date(session.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    sub.textContent = `${rows.length} ${rows.length === 1 ? 'bookmark' : 'bookmarks'} · ${session ? `saved ${saved} from ${session.total} tabs` : sortHint(app)}`;
+    openAllSlot.replaceChildren(session && rows.length
+      ? h('button', { type: 'button', class: 'btn small', onClick: () => openAll(app, folder) }, icon('open', 14), `Open all ${rows.length}`)
+      : '');
     active = -1;
     closeMenu();
     body.className = view === 'grid' ? 'fs-grid' : 'fs-rows';
@@ -189,8 +196,9 @@ export function full(app) {
     nav: 'bookmarks',
     search: input,
     main: [
+      tabStrip(app),
       h('div', { class: 'fs-head' },
-        h('div', { class: 'grow' }, heading, sub),
+        h('div', { class: 'grow' }, h('div', { class: 'fs-title-row' }, heading, openAllSlot), sub),
         toggle,
         sortButton(app),
         h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', { folderId: app.ui.folder }) }, icon('plus', 16), 'Add bookmark')
