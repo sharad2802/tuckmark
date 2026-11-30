@@ -109,7 +109,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - The sidebar switches between **Bookmarks**, **Notes** and **Settings**, and every screen stays in this layout. Notes show the list beside the open note.
 - Pick a folder on the left, search, or use the arrow keys and <kbd>Enter</kbd>. Links open in the Chrome window you opened fullscreen from, so the library stays put.
 - Bookmarks and notes saved from another tab or the popup show up straight away, without reloading.
-- **List** / **Thumbnails** next to **Add bookmark** switches the view, and so does <kbd>V</kbd>. Tuckmark remembers your choice. In Thumbnails, the arrow keys move between cards.
+- Fullscreen opens in **Thumbnails**. **List** / **Thumbnails** next to **Add bookmark** switches the view, and so does <kbd>V</kbd>. Tuckmark remembers your choice. In Thumbnails, the arrow keys move between cards.
 - Each card shows the page's image. Images much taller or narrower than the card are shown whole over a blurred copy, instead of being cropped. Pages saved before 1.2, or saved by right-clicking a link, show the site's icon instead. To add the image, open the page and click the Tuckmark button: it's filled in on its own.
 - Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown. Images load only for cards on screen.
 - Press **Exit fullscreen** or <kbd>Esc</kbd> to leave fullscreen.

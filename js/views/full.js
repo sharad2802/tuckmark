@@ -51,7 +51,7 @@ export function full(app) {
   let rows = [];
   let active = -1;
   let menu = null;
-  let view = app.settings.fullView === 'grid' ? 'grid' : 'list';
+  let view = app.settings.fullView === 'list' ? 'list' : 'grid';
   const body = h('div');
   const heading = h('h1', { class: 'fs-title' });
   const sub = h('span', { class: 'muted' });

@@ -107,7 +107,7 @@ export function settings(app) {
     )
   ];
 
-  return h('div', { class: 'page' },
+  return h('div', { class: 'page settings-page' },
     header('Settings', !app.full && (() => app.go('library'))),
     h('div', { class: 'body scroll' },
       section('Appearance', h('div', { class: 'item' },

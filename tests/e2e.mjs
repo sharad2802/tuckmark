@@ -918,8 +918,10 @@ await test('Go fullscreen opens the library in its own fullscreen window', async
   page = full;
   await page.setViewportSize({ width: 1440, height: 900 });
   const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
-  assert.equal(await page.locator('.fs-rows .fs-row').count(), d.bookmarks.length);
+  assert.equal(await page.locator('.fs-grid .fs-card').count(), d.bookmarks.length, 'thumbnails by default');
   assert.ok(await page.evaluate(() => document.activeElement?.type === 'search'));
+  await page.getByRole('button', { name: 'List' }).click();
+  assert.equal(await page.locator('.fs-rows .fs-row').count(), d.bookmarks.length);
 });
 
 await test('Fullscreen: the folder sidebar filters the list', async () => {

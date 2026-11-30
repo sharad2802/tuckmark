@@ -599,3 +599,5 @@ body.full { background: var(--bg); }
 .seg.compact button.on { background: var(--inverse); color: var(--on-inverse); border-color: transparent; box-shadow: none; }
 .seg.compact.violet button.on { background: var(--violet); color: var(--on-inverse); }
 .keys[hidden] { display: none; }
+.settings-page > .bar { border-bottom: 1px solid var(--border); }
+.fs-pane .settings-page > .bar { border-bottom: 0; }
