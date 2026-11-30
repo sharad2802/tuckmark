@@ -41,3 +41,47 @@ Selected **A**: it also covers auto-lock by the background script.
 - 18 unit and 77 browser tests pass, two of them new. The static check is clean, and no permissions were added.
 
 Stopped after round 1: all three criteria passed.
+
+## 2026-11-30 · Go fullscreen and link previews
+
+**Acceptance criteria**
+1. A **Go fullscreen** button in the popup header opens the library in its own fullscreen window.
+2. The fullscreen library has a folder sidebar, a wide list, keyboard control, **Exit fullscreen**, and a Preview column with an eye on every row.
+3. Hovering the eye shows the saved preview image. With no image it shows the title and address. With previews turned off, it makes no request to any website.
+4. The preview is found once, at save time, from the page's own tags. Only the image's address is stored.
+5. No regressions, and no permission that shows a broad install warning.
+
+### Decision: how to get a preview image
+
+| Candidate | Idea | Gate | Score |
+| --- | --- | --- | --- |
+| A | Read the page's preview tags at save time, store only the image address, load it on hover | passes | **4.4** |
+| B | Screenshot the visible page at save time and store the image | passes | 3.6: about 4–20 KB per bookmark, and no help for right-click saves |
+| C | A third-party screenshot service | fails: sends every bookmark address to a third party | rejected |
+| D | Download and store the page's image | fails: needs access to every website | rejected |
+
+Selected **A**, following the user's spec with these changes:
+- Image size is measured by loading the image, not by partial downloads.
+- The minimum is 200 px, not 600 × 315.
+- The touch icon is used as the site icon, not as a preview.
+- JSON-LD `@graph` and `itemprop` images are also read.
+
+### Decision: how fullscreen opens
+
+| Candidate | Idea | Score |
+| --- | --- | --- |
+| A | A new Chrome window in fullscreen state | **4.5** |
+| B | A normal tab, with the user pressing the browser's own fullscreen key | 3.5: an extra step |
+| C | The web Fullscreen API inside a tab | 3.0: needs a second click, and Esc behaves differently |
+
+**Result** (1.2.0, Chromium 153):
+- All 90 browser tests and 18 unit tests pass, 13 of them new.
+- The preview finder has a test for each tag it reads, using fixture images.
+- Hover, the no-image card, and previews-off (zero image requests) are each tested.
+- Locking from the popup also locks the fullscreen window.
+- The full capture path was checked against a test site in a throwaway build that was given access to that site in place of the toolbar click. It read the page's `og:image` (1812 × 978) and touch icon.
+
+**Not verified:**
+- A real toolbar click in Google Chrome (automation can't grant `activeTab`).
+- Whether adding `scripting` shows an install warning.
+- How the window looks in true fullscreen: headless Chromium reports the window as normal.

@@ -127,6 +127,10 @@ export function settings(app) {
           })),
         incognitoHint
       ),
+      section('Fullscreen',
+        item(text('Show link previews', 'Saves the page’s preview image address when you save, and loads the image from its website when you hover the eye'),
+          toggleSwitch('Show link previews', s.previews, (on) => update({ previews: on })))
+      ),
       section('Security',
         item(h('label', { class: 'grow', for: 'auto-lock' }, 'Auto-lock after'), autoLock),
         navItem('Change passphrase', null, () => app.go('changePassphrase')),

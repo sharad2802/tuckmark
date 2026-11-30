@@ -24,6 +24,7 @@ export function brandBar(app) {
     h('h1', { class: 'bar-title' }, 'Tuckmark'),
     incognito && h('span', { class: 'pill violet' }, 'Incognito window'),
     h('span', { class: 'grow' }),
+    !app.win.incognito && h('button', { type: 'button', class: 'btn small go-full', onClick: () => app.goFullscreen() }, icon('expand', 14), 'Go fullscreen'),
     h('button', { class: 'icon-btn', 'aria-label': 'Lock now', title: 'Lock now', onClick: () => app.lock() }, icon('lock')),
     h('button', { class: 'icon-btn', 'aria-label': 'Settings', title: 'Settings', onClick: () => app.go('settings') }, icon('settings'))
   );
@@ -42,7 +43,7 @@ export function sectionTabs(app, active) {
   );
 }
 
-function syncStatus(app) {
+export function syncStatus(app) {
   const el = h('button', { type: 'button', class: 'sync-status', onClick: () => app.go('settings') });
   Promise.all([vault.getSettings(), vault.syncState()]).then(([settings, state]) => {
     const [ic, text, warn] = SYNC[settings.sync ? state : 'off'] || SYNC.ok;
@@ -52,7 +53,7 @@ function syncStatus(app) {
   return el;
 }
 
-export function footer(app, note, tone) {
+export function lockTimer(app) {
   const timer = h('span');
   const tick = async () => {
     if (!timer.isConnected && timer.dataset.started) return;
@@ -68,6 +69,11 @@ export function footer(app, note, tone) {
     setTimeout(tick, 1000);
   };
   tick();
+  return timer;
+}
+
+export function footer(app, note, tone) {
+  const timer = lockTimer(app);
   return h('footer', { class: 'foot' },
     note
       ? [h('span', { class: `foot-icon ${tone || ''}` }, icon('shield', 14)), h('span', null, note)]
@@ -129,6 +135,7 @@ export async function quickSave(app) {
     () => { app.data.bookmarks.push(bookmark); app.data.prefs.lastFolderId = folder.id; },
     () => { app.data.bookmarks = app.data.bookmarks.filter((b) => b.id !== bookmark.id); }
   );
+  app.attachPreview(bookmark);
 }
 
 export function removeBookmark(app, bookmark) {

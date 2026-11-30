@@ -870,8 +870,161 @@ await test('A failed save shows an error, and retrying saves once', async () => 
   await app(async (a) => { a.data.bookmarks = a.data.bookmarks.filter((b) => b.title !== 'Retry me'); await a.persist(); });
 });
 
+const FIXTURES = { big: 'docs/screenshots/hero.png', mid: 'docs/screenshots/decoy.png', small: 'icons/128.png' };
+await context.route('https://img.test/**', (route) => {
+  const name = new URL(route.request().url()).pathname.split('/').pop().replace(/\.png$/, '');
+  return FIXTURES[name]
+    ? route.fulfill({ path: join(EXT, FIXTURES[name]), contentType: 'image/png' })
+    : route.fulfill({ status: 200, contentType: 'image/png', body: 'not an image' });
+});
+
+await test('Go fullscreen opens the library in its own fullscreen window', async () => {
+  await open();
+  await page.waitForSelector('.tabs');
+  const [full] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('button', { name: 'Go fullscreen' }).click()
+  ]);
+  full.on('pageerror', (e) => errors.push(e.message));
+  full.on('console', (m) => ['warning', 'error'].includes(m.type()) && errors.push(m.text()));
+  await full.waitForSelector('.fs-table');
+  assert.match(full.url(), /popup\.html\?tab&full$/);
+  page = full;
+  const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
+  assert.equal(await page.locator('.fs-rows .fs-row').count(), d.bookmarks.length);
+  assert.ok(await page.evaluate(() => document.activeElement?.type === 'search'));
+});
+
+await test('Fullscreen: the folder sidebar filters the list', async () => {
+  const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
+  const folder = d.folders.find((f) => d.bookmarks.some((b) => b.folderId === f.id));
+  const expected = d.bookmarks.filter((b) => b.folderId === folder.id).length;
+  await page.locator('.fs-folders .fs-side-item', { hasText: folder.name }).click();
+  await settle();
+  assert.equal(await page.locator('.fs-rows .fs-row').count(), expected);
+  assert.equal(await page.locator('.fs-title').innerText(), folder.name);
+  await page.locator('.fs-folders .fs-side-item', { hasText: 'All bookmarks' }).click();
+});
+
+await test('Fullscreen: hovering the eye shows the saved preview image', async () => {
+  await app(async (a) => {
+    a.data.bookmarks[0].preview = { url: 'https://img.test/big.png', width: 1812, height: 978, sourceTag: 'og:image', isHighRes: true, icon: null };
+    delete a.data.bookmarks[1].preview;
+    await a.persist();
+    a.refresh();
+  });
+  const first = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[0].title)) });
+  await first.locator('.fs-eye').hover();
+  await page.waitForSelector('.pv-card .pv-img');
+  assert.ok(await page.locator('.pv-card').innerText().then((t) => t.includes('1812 × 978')));
+  await page.mouse.move(5, 5);
+  await settle(150);
+  assert.equal(await page.locator('.pv-card').count(), 0);
+});
+
+await test('Fullscreen: a bookmark without a preview shows its title and address', async () => {
+  const second = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[1].title)) });
+  await second.locator('.fs-eye').focus();
+  await page.waitForSelector('.pv-card');
+  assert.equal(await page.locator('.pv-card .pv-img').count(), 0);
+  assert.ok((await page.locator('.pv-card').innerText()).includes('Save this page again to get a preview'));
+});
+
+await test('Fullscreen: with previews off, nothing is loaded from websites', async () => {
+  const requests = [];
+  const watch = (r) => r.url().startsWith('https://img.test/') && requests.push(r.url());
+  context.on('request', watch);
+  await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: false }); a.refresh(); });
+  const first = page.locator('.fs-rows .fs-row').filter({ hasText: (await app((a) => a.data.bookmarks[0].title)) });
+  await first.locator('.fs-eye').hover();
+  await page.waitForSelector('.pv-card');
+  assert.ok((await page.locator('.pv-card').innerText()).includes('Link previews are off'));
+  await settle();
+  assert.deepEqual(requests, []);
+  context.off('request', watch);
+  await app(async (a) => { const v = await import('./js/vault.js'); a.settings = await v.setSettings({ previews: true }); a.refresh(); });
+});
+
+await test('Fullscreen: locking elsewhere locks the fullscreen window', async () => {
+  const full = page;
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${id}/popup.html`);
+  await popup.waitForSelector('.tabs');
+  await popup.getByRole('button', { name: 'Lock now' }).click();
+  await full.waitForSelector('text=Enter your passphrase to open', { timeout: 2000 });
+  assert.equal(await full.locator('.fs-table').count(), 0);
+  await popup.close();
+  await open();
+  await unlock(REAL);
+});
+
+async function preview(html, base = 'https://site.test/articles/one') {
+  return page.evaluate(async ([markup, url]) => {
+    const { findPreview } = await import('./js/preview.js');
+    const doc = new DOMParser().parseFromString(markup, 'text/html');
+    return findPreview(doc, url, 3000);
+  }, [html, base]);
+}
+
+await test('Preview: og:image wins, and the largest of several is used', async () => {
+  const p = await preview(`
+    <meta property="og:image" content="https://img.test/mid.png">
+    <meta property="og:image" content="https://img.test/big.png">
+    <meta name="twitter:image" content="https://img.test/mid.png">`);
+  assert.deepEqual([p.url, p.width, p.height, p.sourceTag, p.isHighRes], ['https://img.test/big.png', 1812, 978, 'og:image', true]);
+});
+
+await test('Preview: a too-small og:image falls back to the Twitter image', async () => {
+  const p = await preview(`
+    <meta property="og:image" content="https://img.test/small.png">
+    <meta property="twitter:image:src" content="https://img.test/mid.png">`);
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/mid.png', 'twitter:image']);
+});
+
+await test('Preview: JSON-LD @graph with an ImageObject', async () => {
+  const p = await preview(`<script type="application/ld+json">
+    {"@context":"https://schema.org","@graph":[{"@type":"WebPage","primaryImageOfPage":{"@type":"ImageObject","url":"https://img.test/big.png"}}]}
+  </script>`);
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/big.png', 'json-ld']);
+});
+
+await test('Preview: image_src link, with a relative address made absolute', async () => {
+  const p = await preview('<link rel="image_src" href="//img.test/mid.png">');
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/mid.png', 'image_src']);
+});
+
+await test('Preview: largest page image, skipping logos, SVGs and data images', async () => {
+  const p = await preview(`
+    <img src="https://img.test/big.png" class="site-logo" width="2000" height="900">
+    <img src="data:image/png;base64,AAAA" width="3000" height="3000">
+    <img src="/chart.svg" width="2500" height="2500">
+    <img src="http://img.test/mid.png" width="1200" height="900">`);
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/mid.png', 'img']);
+});
+
+await test('Preview: no image keeps just the site icon', async () => {
+  const p = await preview(`
+    <link rel="icon" href="/favicon.png" sizes="32x32">
+    <link rel="apple-touch-icon" href="/touch.png" sizes="180x180">
+    <meta property="og:image" content="https://img.test/missing.png">`);
+  assert.equal(p.url, undefined);
+  assert.equal(p.icon, 'https://site.test/touch.png');
+});
+
+await test('Preview: unsafe or unknown values are dropped before saving', async () => {
+  const clean = await page.evaluate(async () => {
+    const { cleanPreview } = await import('./js/preview.js');
+    return [
+      cleanPreview({ url: 'javascript:alert(1)', width: 10 }),
+      cleanPreview({ url: 'https://img.test/a.png', width: -5, height: 'x', sourceTag: 'evil', isHighRes: 'yes', icon: 'http://x/y.png' })
+    ];
+  });
+  assert.equal(clean[0], null);
+  assert.deepEqual(clean[1], { url: 'https://img.test/a.png', width: null, height: null, sourceTag: null, isHighRes: false, icon: null });
+});
+
 await test('No page errors during the whole run', async () => {
-  assert.deepEqual(errors, []);
+  assert.deepEqual(errors, [], JSON.stringify(errors));
 });
 
 await context.close();

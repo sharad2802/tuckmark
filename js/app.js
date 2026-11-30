@@ -2,6 +2,7 @@ import * as vault from './vault.js';
 import * as session from './session.js';
 import { h, applyTheme } from './ui.js';
 import views from './views/index.js';
+import { capturePreview } from './preview.js';
 
 const root = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -17,9 +18,10 @@ export const app = {
   pending: null,
   mode: 'normal',
   inTab: params.has('tab'),
+  full: params.has('full'),
 
   go(view, viewParams = {}) {
-    this.view = view;
+    this.view = this.full && view === 'library' ? 'full' : view;
     this.params = viewParams;
     render();
   },
@@ -94,10 +96,33 @@ export const app = {
       } else {
         await chrome.windows.create({ url: bookmark.url, incognito: true });
       }
+    } else if (this.full) {
+      const windows = await chrome.windows.getAll({ windowTypes: ['normal'] });
+      const target = windows.find((w) => !w.incognito && w.id !== this.win.id);
+      if (target) {
+        await chrome.tabs.create({ url: bookmark.url, windowId: target.id });
+        await chrome.windows.update(target.id, { focused: true });
+      } else {
+        await chrome.windows.create({ url: bookmark.url });
+      }
     } else {
       await chrome.tabs.create({ url: bookmark.url });
     }
     if (!this.inTab) window.close();
+  },
+
+  async goFullscreen() {
+    await chrome.windows.create({ url: chrome.runtime.getURL('popup.html?tab&full'), state: 'fullscreen' });
+    window.close();
+  },
+
+  async attachPreview(bookmark) {
+    if (!this.settings.previews || !this.tab?.id || bookmark.url !== this.tab.url) return;
+    const preview = await capturePreview(this.tab.id);
+    if (!preview || !this.data?.bookmarks.includes(bookmark)) return;
+    bookmark.preview = preview;
+    bookmark.updatedAt = Date.now();
+    await this.persist().catch(() => {});
   },
 
   openInTab(view, id) {
@@ -124,6 +149,7 @@ export const app = {
 
 function render() {
   const view = views[app.view];
+  root.classList.toggle('wide', app.view === 'full');
   root.replaceChildren(view ? view(app) : h('div'));
   root.querySelector('[autofocus]')?.focus();
 }
@@ -131,7 +157,7 @@ function render() {
 async function currentTab() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    return tab && /^https?:/.test(tab.url || '') ? { url: tab.url, title: tab.title || tab.url } : null;
+    return tab && /^https?:/.test(tab.url || '') ? { id: tab.id, url: tab.url, title: tab.title || tab.url } : null;
   } catch {
     return null;
   }
@@ -147,6 +173,7 @@ async function takePending() {
 
 async function start() {
   if (app.inTab) document.body.classList.add('in-tab');
+  if (app.full) document.body.classList.add('full');
   app.settings = await vault.getSettings();
   applyTheme(app.settings.theme);
 

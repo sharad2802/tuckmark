@@ -31,7 +31,7 @@ async function putRecord(record, { keys = false } = {}) {
 
 export async function getSettings() {
   const { settings } = await local.get('settings');
-  return { theme: 'system', autoLock: 5, sync: true, ...settings };
+  return { theme: 'system', autoLock: 5, sync: true, previews: true, ...settings };
 }
 
 export async function setSettings(patch) {

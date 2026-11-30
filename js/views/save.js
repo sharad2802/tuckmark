@@ -105,6 +105,7 @@ export function save(app) {
     }
     app.toast(editing ? 'Bookmark updated' : 'Saved to your vault');
     app.go('library');
+    app.attachPreview(app.data.bookmarks.find((b) => b.id === (editing ? editing.id : draftId)));
   }
 
   async function remove() {
