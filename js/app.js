@@ -4,7 +4,7 @@ import { h, applyTheme } from './ui.js';
 import views from './views/index.js';
 import { fsShell } from './views/shell.js';
 import { notesFull } from './views/notes.js';
-import { capturePreview } from './preview.js';
+import { capturePreview, compactPreviews } from './preview.js';
 
 const root = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -54,6 +54,7 @@ export const app = {
     } else {
       this.go(params.get('view') || 'library', params.has('id') ? { id: params.get('id') } : {});
     }
+    if (compactPreviews(data)) this.persist().catch(() => {});
     this.fillMissingPreview();
   },
 

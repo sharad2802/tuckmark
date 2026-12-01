@@ -35,9 +35,7 @@ test('stored record holds no plaintext', async () => {
 
 test('both slots stay the same size', async () => {
   const { ctx, data } = await fresh();
-  for (let i = 0; i < 200; i++) {
-    data.bookmarks.push({ id: `b${i}`, title: `Bookmark number ${i}`, url: `https://example.com/${i}`, folderId: data.folders[0].id });
-  }
+  for (let i = 0; i < 200; i++) data.bookmarks.push(bookmark(data));
   await vault.save(ctx, data);
   const { slots } = await vault.getRecord();
   assert.equal(boxSize(slots[0].box), boxSize(slots[1].box));
@@ -265,4 +263,109 @@ test('restoring a backup skips links that are not web addresses', () => {
     { id: 'c', title: 'Script', url: 'javascript:alert(1)', folderId: 'x' }
   ] });
   assert.deepEqual(target.bookmarks.map((b) => b.id), ['a']);
+});
+
+// Realistic-looking data: random words and addresses, so compression isn't flattered.
+const WORDS = 'river maple window ninety copper tiger meadow seven lantern garden quarterly roadmap design system tokens flight review guide notes pricing chrome extension tabs bookmarks permissions encrypt subtle crypto query current window pull requests release checklist policy store listing hotel beach weekend recipe chai biryani budget invoice spreadsheet interview prep system staff principal manager stories mock architecture cache layer queue worker'.split(' ');
+const SITES = ['developer.chrome.com', 'developer.mozilla.org', 'stackoverflow.com', 'github.com', 'www.notion.so', 'docs.google.com', 'medium.com', 'www.youtube.com', 'en.wikipedia.org', 'www.makemytrip.com', 'web.dev', 'news.ycombinator.com'];
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const words = (n) => Array.from({ length: n }, () => pick(WORDS)).join(' ');
+const slug = (n) => Array.from({ length: n }, () => pick(WORDS)).join('-');
+const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+function oldPreview(site) {
+  const s = slug(4);
+  const candidates = [
+    { url: `https://${site}/wp-content/uploads/2026/11/${s}-hero-1200x630.jpg`, source: 'og:image', width: 1200, height: 630 },
+    { url: `https://${site}/images/social/${s}-twitter-card.png`, source: 'twitter:image', width: null, height: null },
+    { url: `https://cdn.${site.replace(/^www\./, '')}/assets/${hex(8)}/${s}-body-2.webp`, source: 'img', width: 1600, height: 900 }
+  ];
+  return { candidates: candidates.slice(0, 2 + Math.floor(Math.random() * 2)), icon: `https://${site}/apple-touch-icon-180x180.png` };
+}
+
+function bookmark(data, preview = true) {
+  const site = pick(SITES);
+  return {
+    id: crypto.randomUUID(), title: words(5 + Math.floor(Math.random() * 6)),
+    url: `https://${site}/${slug(3 + Math.floor(Math.random() * 4))}${Math.random() < 0.4 ? `?id=${hex(6)}` : ''}`,
+    folderId: pick(data.folders).id, createdAt: Date.now(), visits: 2, lastVisited: Date.now(),
+    ...(preview && { preview: oldPreview(site) })
+  };
+}
+
+// The old box format: no compression, and padding that only doubles.
+async function oldSeal(mk, value, minBytes = 0) {
+  const body = new TextEncoder().encode(JSON.stringify(value));
+  let size = 4096;
+  while (size < Math.max(body.length + 4, minBytes)) size *= 2;
+  const padded = crypto.getRandomValues(new Uint8Array(size));
+  new DataView(padded.buffer).setUint32(0, body.length);
+  padded.set(body, 4);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, mk, padded));
+  const b64 = (u) => btoa(String.fromCharCode(...u));
+  return { iv: b64(iv), data: b64(data) };
+}
+
+const syncSize = async () => JSON.stringify(await vault.getRecord()).length;
+
+test('a vault saved before compression still opens, and shrinks on the next save', async () => {
+  const { ctx, data } = await fresh();
+  for (let i = 0; i < 34; i++) data.bookmarks.push(bookmark(data));
+  const record = await vault.getRecord();
+  const old = await oldSeal(ctx.mk, data, 65536);
+  record.slots[ctx.slot].box = old;
+  record.slots[1 - ctx.slot].box = { iv: old.iv, data: old.data };
+  await chrome.storage.local.set({ record });
+  const before = await syncSize();
+
+  const opened = await vault.load(ctx);
+  assert.deepEqual(opened.bookmarks.map((b) => b.title), data.bookmarks.map((b) => b.title));
+  await vault.save(ctx, opened);
+  const after = await syncSize();
+  const { slots } = await vault.getRecord();
+  assert.equal(boxSize(slots[0].box), boxSize(slots[1].box));
+  assert.ok(after < before / 3, `${before} → ${after}`);
+  assert.equal((await vault.unlock(REAL)).data.bookmarks.length, 34);
+});
+
+test('the vault shrinks again after deleting, with the decoy kept the same size', async () => {
+  const { ctx, data } = await fresh();
+  for (let i = 0; i < 400; i++) data.bookmarks.push(bookmark(data));
+  await vault.save(ctx, data);
+  assert.equal(await vault.enableDecoy(ctx, data, REAL, DECOY), 'ok');
+  const big = boxSize((await vault.getRecord()).slots[ctx.slot].box);
+  data.bookmarks = data.bookmarks.slice(0, 20);
+  await vault.save(ctx, data);
+  const { slots } = await vault.getRecord();
+  assert.ok(boxSize(slots[ctx.slot].box) < big / 4, `${big} → ${boxSize(slots[ctx.slot].box)}`);
+  assert.equal(boxSize(slots[0].box), boxSize(slots[1].box));
+  assert.equal((await vault.unlock(DECOY)).data.kind, 'decoy');
+});
+
+test('sync room: a vault like the audited one fits, with space for many more', async () => {
+  const { ctx, data } = await fresh();
+  await vault.setSettings({ sync: true });
+  for (let i = 0; i < 34; i++) data.bookmarks.push(bookmark(data));
+  const { compactPreviews } = await import('../js/preview.js');
+  const raw = JSON.stringify(data).length;
+  compactPreviews(data);
+  data.deleted ||= {};
+  for (let i = 0; i < 45; i++) data.deleted[crypto.randomUUID()] = Date.now();
+  data.notes.push({ id: crypto.randomUUID(), title: words(3), body: words(60), updatedAt: Date.now() }, { id: crypto.randomUUID(), title: words(3), body: words(40), updatedAt: Date.now() });
+  await vault.save(ctx, data);
+  await vault.flushSync();
+  const size = await syncSize();
+  assert.equal(await vault.syncState(), 'ok');
+
+  let count = data.bookmarks.length;
+  while ((await syncSize()) <= 90_000) {
+    for (let i = 0; i < 10; i++) data.bookmarks.push(bookmark(data));
+    compactPreviews(data);
+    await vault.save(ctx, data);
+    count += 10;
+  }
+  console.log(`  34 bookmarks: ${raw} bytes of data before trimming images, ${size} stored for sync. Sync fills at about ${count - 10} bookmarks with images.`);
+  assert.ok(count - 10 >= 200, `fills at ${count - 10}`);
+  await vault.setSettings({ sync: false });
 });

@@ -29,7 +29,7 @@ The stored record always has two slots, each with a salt, a wrapped key and an e
 
 - Without a decoy, the second slot holds a random key wrapped by a random key, and random bytes of the same size as the real box.
 - With a decoy, the second slot is a real vault with its own master key, wrapped by the decoy passphrase.
-- Before encryption, data is padded to the next power of two (minimum 4 KB), and both boxes are padded to the same size.
+- Before encryption, data is compressed (deflate) and padded to the next size step: 4, 6, 8, 12, 16, 24, 32 KB and so on, each 1.5 or 1.33 times the last, so padding is never more than half. Both boxes are padded to the same size. The real vault sets that size on every save, so it shrinks after deletions; a decoy session keeps the size it finds. Boxes saved before 1.8 were not compressed: the top bit of the stored length tells the two apart, and older boxes open as before.
 - Unlocking always derives a key for both slots, so a decoy and a real unlock take the same time.
 - The real vault keeps a copy of the decoy key, so it can keep the decoy's size in step and let you edit the decoy.
 - The recovery code only ever unlocks the real vault.

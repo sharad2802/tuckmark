@@ -73,17 +73,26 @@ export function importKey(b64) {
   return crypto.subtle.importKey('raw', fromB64(b64), AES, true, ['encrypt', 'decrypt']);
 }
 
+// Padded sizes go 4, 6, 8, 12, 16, 24, 32 KB…: never more than half padding.
 function bucket(n) {
   let size = MIN_PAD;
-  while (size < n) size *= 2;
+  while (size < n) size = size & (size - 1) ? (size / 3) * 4 : size * 1.5;
   return size;
 }
 
+// Vaults are compressed before encryption. The top bit of the stored length
+// marks it, so vaults saved before compression still open.
+const COMPRESSED = 0x80000000;
+
+async function transform(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+
 export async function seal(mk, value, minBytes = 0) {
-  const body = enc.encode(JSON.stringify(value));
+  const body = await transform(enc.encode(JSON.stringify(value)), new CompressionStream('deflate-raw'));
   const size = bucket(Math.max(body.length + 4, minBytes));
   const padded = randomBytes(size);
-  new DataView(padded.buffer).setUint32(0, body.length);
+  new DataView(padded.buffer).setUint32(0, body.length + COMPRESSED);
   padded.set(body, 4);
   const iv = randomBytes(12);
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, mk, padded);
@@ -94,8 +103,9 @@ export async function open(mk, box) {
   const plain = new Uint8Array(
     await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, mk, fromB64(box.data))
   );
-  const length = new DataView(plain.buffer).getUint32(0);
-  return JSON.parse(dec.decode(plain.subarray(4, 4 + length)));
+  const head = new DataView(plain.buffer).getUint32(0);
+  const body = plain.subarray(4, 4 + (head % COMPRESSED));
+  return JSON.parse(dec.decode(head >= COMPRESSED ? await transform(body, new DecompressionStream('deflate-raw')) : body));
 }
 
 export function boxSize(box) {
