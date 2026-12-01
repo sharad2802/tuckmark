@@ -50,6 +50,16 @@ export function settings(app) {
   const syncNote = h('small', { class: 'muted block' }, s.sync ? SYNC_TEXT.ok : SYNC_TEXT.off);
   vault.syncState().then((state) => { if (s.sync) syncNote.textContent = SYNC_TEXT[state] || SYNC_TEXT.ok; });
 
+  const tabsAccess = h('div');
+  const paintTabs = async () => {
+    const granted = await chrome.permissions.contains({ permissions: ['tabs'] }).catch(() => false);
+    tabsAccess.replaceChildren(item(
+      text('Read open tabs', granted ? 'Allowed. Save all tabs reads titles and addresses only when you press Save' : 'Not allowed. Chrome asks the first time you press Save all'),
+      granted && h('button', { type: 'button', class: 'btn small', onClick: async () => { await chrome.permissions.remove({ permissions: ['tabs'] }).catch(() => {}); paintTabs(); } }, 'Remove access')
+    ));
+  };
+  paintTabs();
+
   const incognitoHint = h('div');
   chrome.extension.isAllowedIncognitoAccess().then((allowed) => {
     if (allowed) return;
@@ -130,6 +140,11 @@ export function settings(app) {
       section('Fullscreen',
         item(text('Show page images', 'Loads page images and site icons from each website. Turn off to keep Tuckmark fully offline'),
           toggleSwitch('Show page images', s.previews, (on) => update({ previews: on })))
+      ),
+      section('Open tabs',
+        tabsAccess,
+        item(text('Save tabs bar in fullscreen', 'Offers to save another window’s tabs, above your bookmarks'),
+          toggleSwitch('Save tabs bar in fullscreen', s.tabStrip !== false, (on) => update({ tabStrip: on })))
       ),
       section('Security',
         item(h('label', { class: 'grow', for: 'auto-lock' }, 'Auto-lock after'), autoLock),

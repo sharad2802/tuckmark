@@ -41,6 +41,10 @@ async function save(app, tabs, total, incognito) {
   const at = Date.now();
   const folder = { id: uid(), name: folderName(app, incognito), createdAt: at, tabs: { at, total } };
   const marks = tabs.map((t) => ({ id: uid(), title: t.title || t.url, url: t.url, folderId: folder.id, createdAt: at, visits: 0 }));
+  // Chrome lets Tuckmark read the tab you're on, so that one gets its image now.
+  const active = app.tab && marks.find((m) => m.url === app.tab.url);
+  const preview = active && (await app.previewFor(active.url));
+  if (preview) active.preview = preview;
   app.data.folders.push(folder);
   app.data.bookmarks.push(...marks);
   try {
@@ -91,18 +95,6 @@ export async function openAll(app, folderId) {
   if (!app.inTab) window.close();
 }
 
-// Line above a folder made from tabs: when it was saved, and Open all.
-export function sessionHead(app, folderId) {
-  const folder = app.data.folders.find((f) => f.id === folderId);
-  if (!folder?.tabs) return null;
-  const n = app.data.bookmarks.filter((b) => b.folderId === folderId).length;
-  const time = new Date(folder.tabs.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  return h('div', { class: 'session-head' },
-    h('span', { class: 'grow muted' }, `${time} · ${n} of ${folder.tabs.total} tabs`),
-    n > 0 && h('button', { type: 'button', class: 'btn small', onClick: () => openAll(app, folderId) }, icon('open', 14), `Open all ${n}`)
-  );
-}
-
 function permissionDialog(app, onAllowed) {
   const close = () => scrim.remove();
   const scrim = h('div', { class: 'scrim' },
@@ -110,7 +102,7 @@ function permissionDialog(app, onAllowed) {
       h('span', { class: 'dialog-icon' }, icon('tabs', 20)),
       h('h2', { id: 'tabs-access-title' }, 'Let Tuckmark read your open tabs'),
       h('p', null, `To save ${app.full ? 'tabs from your other windows' : 'all tabs'}, Tuckmark needs each tab’s title and address. Chrome asks next and calls this “Read your browsing history”.`),
-      h('p', null, 'Tuckmark reads tabs only when you press Save, and encrypts them before storing.'),
+      h('p', null, 'Tuckmark reads tabs only when you press Save, and encrypts them before storing. You can remove this in Settings.'),
       h('div', { class: 'dialog-actions' },
         h('button', { type: 'button', class: 'btn', onClick: close }, 'Not now'),
         h('button', {
@@ -148,7 +140,7 @@ export function tabStrip(app) {
   app.ui.tabs ||= { state: 'idle' };
   const ui = app.ui.tabs;
   const el = h('div', { class: 'tab-strip', hidden: true });
-  if (app.full && ui.hidden) return el;
+  if (app.full && (ui.hidden || app.settings.tabStrip === false)) return el;
 
   const paint = (ic, tone, head, sub, ...actions) => {
     el.hidden = false;
@@ -159,7 +151,7 @@ export function tabStrip(app) {
       h('span', { class: 'grow clip' }, h('span', { class: 'ellipsis block strong' }, head), sub && h('small', { class: 'ellipsis block' }, sub)),
       ...actions,
       app.full && h('button', {
-        type: 'button', class: 'icon-btn', 'aria-label': 'Hide this bar', title: 'Hide this bar until fullscreen opens again',
+        type: 'button', class: 'icon-btn', 'aria-label': 'Hide this bar', title: 'Hide this bar until fullscreen opens again. Settings › Open tabs turns it off for good',
         onClick: () => { ui.hidden = true; el.hidden = true; }
       }, icon('close', 16))
     ].filter(Boolean));

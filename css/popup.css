@@ -703,3 +703,25 @@ body.full .dialog { width: 440px; padding: 24px; border-radius: 16px; }
 body.full .dialog-actions { justify-content: flex-end; }
 body.full .dialog-actions .btn { flex: none; height: 40px; }
 .fs-main .images-strip:not(:first-child) { margin: 0 24px 16px; }
+
+/* Folders: rename and delete */
+.session-head { position: relative; }
+.folder-head strong { font-weight: 500; color: var(--text); }
+.folder-head .folder-menu, .fs-folder-row .folder-menu { top: 38px; right: 4px; }
+.folder-head .rename-field { height: 30px; }
+.fs-folder-row { position: relative; }
+.fs-folder-row .folder-more { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; opacity: 0; }
+.fs-folder-row:hover .folder-more, .fs-folder-row:focus-within .folder-more, .folder-more[aria-expanded='true'] { opacity: 1; }
+.fs-folder-row:hover .count, .fs-folder-row:focus-within .count { visibility: hidden; }
+.fs-folder-row .rename-field { height: 36px; }
+.btn.danger { background: var(--danger); color: var(--bg); border-color: transparent; }
+.btn.danger:hover { background: var(--danger); filter: brightness(0.95); }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px 6px 12px; box-sizing: border-box;
+  border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 13px;
+}
+.choice.on { border-color: var(--inverse); background: var(--surface); }
+.choice input { margin: 0; accent-color: var(--inverse); }
+.choice .small-select { width: auto; max-width: 160px; height: 32px; padding: 0 8px; font-size: 13px; }
+.dialog .hint { font-size: 12px; line-height: 16px; color: var(--muted); }

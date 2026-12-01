@@ -1047,6 +1047,23 @@ await test('Go fullscreen opens the library in its own fullscreen window', async
   assert.equal(await page.locator('.fs-rows .fs-row').count(), d.bookmarks.length);
 });
 
+await test('Go fullscreen again brings the open fullscreen window forward instead of opening another', async () => {
+  const full = page;
+  const popup = await context.newPage();
+  popup.on('pageerror', (e) => errors.push(e.message));
+  await popup.goto(`chrome-extension://${id}/popup.html?tab`);
+  await popup.waitForSelector('.tabs');
+  let opened = false;
+  const onPage = () => { opened = true; };
+  context.on('page', onPage);
+  await popup.getByRole('button', { name: 'Go fullscreen' }).click();
+  await full.waitForTimeout(800);
+  context.off('page', onPage);
+  assert.equal(opened, false, 'no second fullscreen window');
+  assert.ok(!full.isClosed());
+  if (!popup.isClosed()) await popup.close();
+});
+
 await test('Fullscreen: the folder sidebar filters the list', async () => {
   const d = await page.evaluate(() => import('./js/app.js').then(({ app }) => app.data));
   const folder = d.folders.find((f) => d.bookmarks.some((b) => b.folderId === f.id));
@@ -1629,6 +1646,165 @@ await test('Preview: only two image addresses are kept, and older entries are tr
   assert.equal(kept[1], true);
   assert.deepEqual(kept[2], { candidates: [{ url: 'https://img.test/0.png', source: 'img' }, { url: 'https://img.test/1.png', source: 'img' }], icon: 'https://site.test/icon.png' });
   assert.equal(kept[3], false, 'already trimmed entries are left alone');
+});
+
+// Folders: rename and delete.
+async function folderSetup(name, bookmarks = 2, notes = 1) {
+  return app(async (a, [name, nb, nn]) => {
+    const f = { id: crypto.randomUUID(), name, createdAt: Date.now() };
+    a.data.folders.push(f);
+    for (let i = 0; i < nb; i++) a.data.bookmarks.push({ id: crypto.randomUUID(), title: `${name} page ${i}`, url: `https://${name.toLowerCase()}.example/${i}`, folderId: f.id, createdAt: Date.now(), visits: 0 });
+    for (let i = 0; i < nn; i++) a.data.notes.push({ id: crypto.randomUUID(), title: `${name} note ${i}`, body: 'x', folderId: f.id, updatedAt: Date.now() });
+    await a.persist();
+    a.ui.folder = f.id;
+    a.refresh();
+    return f.id;
+  }, [name, bookmarks, notes]);
+}
+const inFolder = (fid) => app((a, fid) => ({
+  folder: a.data.folders.find((f) => f.id === fid) || null,
+  bookmarks: a.data.bookmarks.filter((b) => b.folderId === fid).length,
+  notes: a.data.notes.filter((n) => n.folderId === fid).length,
+  deleted: Boolean(a.data.deleted?.[fid])
+}), fid);
+const folderLine = () => page.locator('.folder-head');
+
+await test('Folders: the line under the chips names the folder, with Rename and Delete under ⋯', async () => {
+  await openUnlocked();
+  await folderSetup('Work2');
+  await settle();
+  assert.match(await folderLine().innerText(), /Work2 · 2 bookmarks and 1 note/);
+  await folderLine().getByRole('button', { name: 'Actions for folder Work2' }).click();
+  const menu = page.getByRole('menu', { name: 'Actions for folder Work2' });
+  assert.deepEqual(await menu.getByRole('menuitem').allInnerTexts(), ['Rename folder', 'Delete folder']);
+});
+
+await test('Folders: Rename folder renames it in place', async () => {
+  await page.getByRole('menuitem', { name: 'Rename folder' }).click();
+  await page.getByLabel('New name for Work2').fill('Projects2');
+  await page.getByLabel('New name for Work2').press('Enter');
+  await settle();
+  assert.match(await folderLine().innerText(), /Projects2 · 2 bookmarks and 1 note/);
+  assert.ok(await page.locator('.chip.on', { hasText: 'Projects2' }).isVisible());
+});
+
+await test('Folders: deleting asks, moves bookmarks and notes, and Undo brings it all back', async () => {
+  const target = await app(async (a) => { const f = { id: crypto.randomUUID(), name: 'Target2', createdAt: Date.now() }; a.data.folders.push(f); await a.persist(); return f.id; });
+  const fid = await app((a) => a.data.folders.find((f) => f.name === 'Projects2').id);
+  await app((a, fid) => { a.ui.folder = fid; a.refresh(); }, fid);
+  await settle();
+  await folderLine().getByRole('button', { name: /Actions for folder/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
+  const dialog = page.getByRole('dialog');
+  assert.match(await dialog.innerText(), /Delete the folder “Projects2”\?\s+It has 2 bookmarks and 1 note\. What should happen to them\?/);
+  assert.ok(await dialog.getByRole('radio', { name: 'Move them to' }).isChecked());
+  await dialog.getByRole('combobox', { name: 'Folder to move them to' }).selectOption({ label: 'Target2' });
+  await dialog.getByRole('button', { name: 'Delete folder' }).click();
+  await waitText('Deleted “Projects2”. 2 bookmarks and 1 note moved to Target2.');
+  assert.deepEqual(await inFolder(fid), { folder: null, bookmarks: 0, notes: 0, deleted: true });
+  assert.deepEqual(await inFolder(target), { folder: (await inFolder(target)).folder, bookmarks: 2, notes: 1, deleted: false });
+  assert.ok(await page.locator('.chip.on', { hasText: 'Target2' }).isVisible(), 'the folder they moved to opens');
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await settle();
+  const back = await inFolder(fid);
+  assert.equal(back.folder.name, 'Projects2');
+  assert.deepEqual([back.bookmarks, back.notes, back.deleted], [2, 1, false]);
+  assert.equal((await inFolder(target)).bookmarks, 0);
+});
+
+await test('Folders: Delete them too removes the folder and what was in it', async () => {
+  const fid = await app((a) => a.data.folders.find((f) => f.name === 'Projects2').id);
+  const ids = await app((a, fid) => [...a.data.bookmarks, ...a.data.notes].filter((x) => x.folderId === fid).map((x) => x.id), fid);
+  await folderLine().getByRole('button', { name: /Actions for folder/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
+  await page.getByRole('dialog').getByRole('radio', { name: 'Delete them too' }).check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete folder' }).click();
+  await waitText('Deleted “Projects2” and its 2 bookmarks and 1 note.');
+  const left = await app((a, ids) => [...a.data.bookmarks, ...a.data.notes].filter((x) => ids.includes(x.id)).length, ids);
+  assert.equal(left, 0);
+  assert.ok(await app((a, ids) => ids.every((i) => a.data.deleted[i]), ids), 'recorded as deleted, for sync');
+});
+
+await test('Folders: an empty folder is deleted straight away, with Undo', async () => {
+  await folderSetup('Empty2', 0, 0);
+  await settle();
+  assert.match(await folderLine().innerText(), /Empty2 · Empty/);
+  await folderLine().getByRole('button', { name: /Actions for folder/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
+  await waitText('Deleted “Empty2”.');
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await app((a) => a.data.folders.some((f) => f.name === 'Empty2')), false);
+});
+
+await test('Folders: with only one folder, the dialog says its items go too', async () => {
+  const fid = await folderSetup('Solo2', 1, 0);
+  await app((a, fid) => { a.__folders = a.data.folders; a.data.folders = a.data.folders.filter((f) => f.id === fid); a.refresh(); }, fid);
+  await settle();
+  await folderLine().getByRole('button', { name: /Actions for folder/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
+  assert.match(await page.getByRole('dialog').innerText(), /It has 1 bookmark, and it's your only folder, so they'll be deleted too/);
+  assert.equal(await page.getByRole('dialog').getByRole('radio').count(), 0);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await app((a) => { a.data.folders = a.__folders; delete a.__folders; a.refresh(); });
+});
+
+await test('Fullscreen: ⋯ on a sidebar folder offers the same Delete folder dialog, centred', async () => {
+  await openFull([]);
+  const row = page.locator('.fs-folder-row', { hasText: 'Solo2' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Actions for folder Solo2' }).click();
+  await page.getByRole('menuitem', { name: 'Delete folder' }).click();
+  const box = await page.getByRole('dialog').boundingBox();
+  assert.ok(Math.abs(box.x + box.width / 2 - 720) < 4, 'centred');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete folder' }).click();
+  await waitText('Solo2');
+  assert.equal(await app((a) => a.data.folders.some((f) => f.name === 'Solo2')), false);
+  await app(async (a) => { a.data.folders = a.data.folders.filter((f) => f.name !== 'Target2'); await a.persist(); });
+});
+
+await test('Settings: Open tabs shows tab access, and Remove access gives it back', async () => {
+  await openUnlocked();
+  await page.evaluate(() => {
+    window.__perm = { granted: true, removed: 0 };
+    chrome.permissions.contains = async () => window.__perm.granted;
+    chrome.permissions.remove = async () => { window.__perm.removed += 1; window.__perm.granted = false; return true; };
+  });
+  await app((a) => a.go('settings'));
+  await waitText('Read open tabs');
+  assert.match(await text(), /Allowed\. Save all tabs reads titles and addresses only when you press Save/);
+  await button('Remove access').click();
+  await waitText('Not allowed. Chrome asks the first time you press Save all');
+  assert.equal(await page.evaluate(() => window.__perm.removed), 1);
+});
+
+await test('Settings: turning off the Save tabs bar hides it in fullscreen for good', async () => {
+  await page.getByRole('switch', { name: 'Save tabs bar in fullscreen' }).click();
+  await settle();
+  await openFull(OTHER);
+  assert.ok(await strip().isHidden());
+  await app(async (a) => { const { setSettings } = await import('./js/vault.js'); a.settings = await setSettings({ tabStrip: true }); a.refresh(); });
+  await settle();
+  assert.ok(await strip().isVisible());
+  await open();
+  await page.setViewportSize({ width: 400, height: 640 });
+});
+
+await test('Save all tabs: the tab you are on gets its page image while saving', async () => {
+  await openUnlocked();
+  await fakeTabs({ granted: true, tabs: [{ title: 'Here', url: 'https://here.example/a', active: true }, { title: 'There', url: 'https://there.example/b' }] });
+  await app((a) => {
+    a.tab = { id: 1, url: 'https://here.example/a', title: 'Here' };
+    a.previewFor = async (url) => (url === a.tab.url ? { candidates: [{ url: 'https://img.test/here.png', source: 'og:image' }], icon: null } : null);
+    a.ui.tabs = { state: 'idle' };
+    a.refresh();
+  });
+  await settle();
+  await strip().getByRole('button', { name: 'Save all' }).click();
+  await waitText('Saved 2 tabs');
+  const saved = await app((a) => a.data.bookmarks.filter((b) => /^https:\/\/(here|there)\.example\//.test(b.url)).map((b) => [b.title, b.preview?.candidates?.[0]?.url || null]));
+  assert.deepEqual(saved.sort(), [['Here', 'https://img.test/here.png'], ['There', null]]);
+  await strip().getByRole('button', { name: 'Undo' }).click();
+  await settle();
 });
 
 await test('No page errors during the whole run', async () => {

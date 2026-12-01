@@ -45,8 +45,8 @@ A lock only helps until someone stands over you and says "open it". So Tuckmark 
 | **Recovery code** | A 20-character code that gets you back in if you forget your passphrase. Copy, download, print, or send it to Gmail or Google Keep |
 | **Save all tabs** | One click saves every tab in the window into a new folder, like *Tabs · 1 Dec*. Rename it or **Undo** straight away, and **Open all** brings the whole set back in one window. In fullscreen, pick which window to save |
 | **One-click save** | Press **Save** and the page goes into the folder you used last. The message that follows offers **Change** and **Undo** |
-| **Folders** | Pick a folder when you want to, and make a new one on the spot |
-| **Go fullscreen** | One button opens your library in its own fullscreen window: folders down the side, a wide list with Folder and Last opened, and **Exit fullscreen** (<kbd>Esc</kbd>) |
+| **Folders** | Pick a folder when you want to, and make a new one on the spot. Rename or delete a folder from its **⋯** menu; deleting asks whether to move what's inside or delete it too, with **Undo** |
+| **Go fullscreen** | One button opens your library in its own fullscreen window: folders down the side, a wide list with Folder and Last opened, and **Exit fullscreen** (<kbd>Esc</kbd>). Pressing it again brings that window forward instead of opening another |
 | **Thumbnails** | In fullscreen, switch between List and Thumbnails. Cards show each page's image, or the site's icon when there isn't one. Only image addresses are saved, and images can be turned off |
 | **Get images** | Bookmarks saved without a page image, like saved tabs or right-click saves, get one in a click. Chrome asks first, for just those sites, and the access is given back when it's done |
 | **Keyboard first** | The search box is ready as soon as you unlock. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Shift</kbd>+<kbd>Enter</kbd> opens in the other mode, <kbd>/</kbd> jumps back to search |
@@ -114,6 +114,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - With two or more web pages open, a highlighted strip above the footer says how many tabs are open. Press **Save all**: every web tab goes into a new folder named for the day, like **Tabs · 1 Dec**, and the folder opens.
 - The first time, Tuckmark explains why Chrome will ask to "Read your browsing history". That's how Chrome names the `tabs` permission; Tuckmark only reads the title and address of your open tabs, and only when you press Save. Choose **Not now** and nothing changes. If you decline in Chrome, **Try again** asks once more.
 - Browser pages like `chrome://extensions`, and the same address open twice, are skipped. The folder shows when it was saved and how many tabs were kept, like *6 of 7 tabs*.
+- The tab you're on also gets its page image while saving; the others can get theirs with **Get images** in fullscreen.
 - **Rename** and **Undo** sit in the strip right after saving. Reopen Tuckmark with the same tabs and the strip says they're already saved, with **Open folder**, so a second click can't make a copy.
 - **Open all** reopens the whole folder in one new window, in Normal or Incognito, whichever the switch is set to.
 - In fullscreen, the strip sits under the top bar. Pick one of your other windows by its first tab and tab count, then **Save tabs**. Incognito windows show only their tab count until you save them. The **×** hides the strip until you next open fullscreen.
@@ -147,6 +148,15 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Choose the folder from the menu at the top, or make a new one there. Use the toolbar for bold, italic, bulleted and numbered lists, checklists and links. <kbd>Enter</kbd> adds the next list item, and <kbd>Enter</kbd> on an empty one ends the list. Checklist items are real checkboxes, and the footer counts what's done.
 - **Aa** at the end of the toolbar sets the note's font: **Sans**, **Serif** or **Mono**. Each note keeps its own.
 - For longer writing, press **Open in a tab**. Deleting a note offers **Undo**.
+
+### Rename or delete a folder
+- In the popup, pick a folder: the line under the folder chips names it, with its counts and a **⋯** button. In fullscreen, the **⋯** appears when you point at a folder in the sidebar.
+- **Rename folder** edits the name in place: <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels.
+- **Delete folder** removes an empty folder straight away. If it has bookmarks or notes, Tuckmark asks whether to **move them** to another folder (the one you used last is picked) or **delete them too**. Either way the message that follows has **Undo**, which brings back the folder and everything in it.
+
+### Open tabs in Settings
+- **Settings → Open tabs** shows whether Tuckmark may read your open tabs for **Save all tabs**, with **Remove access** to give the permission back to Chrome.
+- **Save tabs bar in fullscreen** turns the fullscreen strip off for good. Its **×** only hides it until fullscreen opens again.
 
 ### Lock, back up and restore
 - Press the lock icon to lock straight away, or let auto-lock do it.
@@ -186,7 +196,7 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 ```sh
 npm install          # once, for the browser tests
 npm test             # 21 vault and encryption tests, run in Node in a few seconds
-npm run test:e2e     # 130 end-to-end tests that drive the real extension in Chrome
+npm run test:e2e     # 141 end-to-end tests that drive the real extension in Chrome
 ```
 
 The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving all tabs (the permission note, declining, skipped pages, Rename, Undo, already-saved and Open all, in the popup and fullscreen), Get images (declining, fetching, sites that fail, and the access given back), saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, sorting and dragging into your own order, empty folders, bulleted and numbered lists, note fonts, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
