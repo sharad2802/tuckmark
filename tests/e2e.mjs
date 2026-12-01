@@ -1580,7 +1580,7 @@ const images = () => page.locator('.images-strip');
 
 await test('Get images: Thumbnails says how many bookmarks have no image, for how many sites', async () => {
   await imagesSetup();
-  assert.match(await images().innerText(), /3 bookmarks have no page image/);
+  assert.match(await images().innerText(), /3 bookmarks need a page image/);
   assert.match(await images().innerText(), /2 sites\. Chrome asks first, for those sites only/);
 });
 
@@ -1614,7 +1614,7 @@ await test('Get images: only in Thumbnails, and never with page images turned of
     a.refresh();
   });
   await settle();
-  assert.match(await images().innerText(), /1 bookmark has no page image/, 'pages already tried this session are not offered again');
+  assert.match(await images().innerText(), /1 bookmark needs a page image/, 'pages already tried this session are not offered again');
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await settle();
   assert.ok(await images().isHidden());
@@ -1805,6 +1805,73 @@ await test('Save all tabs: the tab you are on gets its page image while saving',
   assert.deepEqual(saved.sort(), [['Here', 'https://img.test/here.png'], ['There', null]]);
   await strip().getByRole('button', { name: 'Undo' }).click();
   await settle();
+});
+
+await test('Preview: a video poster is used when a page has no image tags', async () => {
+  const p = await preview('<video poster="https://img.test/big.png"></video><img src="https://img.test/mid.png" width="640" height="360">');
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/big.png', 'poster']);
+});
+
+await test('Preview: image addresses in a page’s player settings, with escaped slashes', async () => {
+  const p = await preview('<script>var flashvars = {"image_url":"https:\\/\\/img.test\\/big.png","quality":"720"};</script>');
+  assert.deepEqual([p.url, p.sourceTag], ['https://img.test/big.png', 'script']);
+});
+
+await test('Preview: lazy images in data- attributes and srcset are read past placeholders', async () => {
+  const lazy = await preview('<img src="data:image/gif;base64,R0lGOD" data-mediumthumb="https://img.test/big.png" width="640" height="360">');
+  assert.equal(lazy.url, 'https://img.test/big.png');
+  const set = await preview('<img src="/blank.gif" srcset="https://img.test/small.png 320w, https://img.test/big.png 1600w" width="640" height="360">');
+  assert.equal(set.url, 'https://img.test/big.png');
+});
+
+await test('Get images: a page that asks for a browser check offers Retry with cookies', async () => {
+  await openFull([]);
+  await context.addCookies([{ name: 'passed', value: '1', domain: 'c.test', path: '/', secure: true, sameSite: 'None' }]); // stands in for real site access, which sends the site's own cookies
+  await page.route(/^https:\/\/c\.test\//, (route) => {
+    const cookie = route.request().headers().cookie || '';
+    route.fulfill({
+      status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': route.request().headers().origin || '*', 'access-control-allow-credentials': 'true' },
+      body: cookie.includes('passed=1')
+        ? '<html><head><title>Video</title></head><body><video poster="https://img.test/big.png"></video></body></html>'
+        : '<html><head><script>function leastFactor(n) { return n; } document.cookie = "passed=1"; location.reload();</script></head></html>'
+    });
+  });
+  await page.evaluate(() => {
+    chrome.permissions.request = async () => true;
+    chrome.permissions.remove = async () => true;
+  });
+  const ids = await app(async (a) => {
+    const f = { id: crypto.randomUUID(), name: 'Check test', createdAt: Date.now() };
+    const mark = (title, url, preview) => ({ id: crypto.randomUUID(), title, url, folderId: f.id, createdAt: Date.now(), visits: 0, ...(preview && { preview }) });
+    const marks = [mark('Checked', 'https://c.test/one'), mark('Tried before', 'https://c.test/two', { candidates: [], icon: null, checked: true })];
+    a.data.folders.push(f);
+    a.data.bookmarks.push(...marks);
+    await a.persist();
+    Object.assign(a.ui, { folder: f.id, images: { state: 'idle' } });
+    a.settings.fullView = 'grid';
+    a.refresh();
+    return marks.map((m) => m.id);
+  });
+  await settle();
+  assert.match(await images().innerText(), /2 bookmarks need a page image/, 'a page an older finder found nothing on is offered again');
+  await images().getByRole('button', { name: 'Get images' }).click();
+  await images().getByRole('button', { name: 'Retry with cookies' }).waitFor();
+  assert.match(await images().innerText(), /2 pages asked for a browser check first\. Retrying uses this browser’s cookies for those sites, as when you visit/);
+  await images().getByRole('button', { name: 'Retry with cookies' }).click();
+  await page.locator('.images-strip', { hasText: 'Found 2 images' }).waitFor();
+  const found = await app((a, ids) => ids.map((id) => a.data.bookmarks.find((b) => b.id === id).preview), ids);
+  assert.deepEqual(found.map((p) => [p.candidates[0].url, p.candidates[0].source, p.v]), [['https://img.test/big.png', 'poster', 2], ['https://img.test/big.png', 'poster', 2]]);
+  await app(async (a) => {
+    const id = a.data.folders.find((f) => f.name === 'Check test').id;
+    a.data.bookmarks = a.data.bookmarks.filter((b) => b.folderId !== id);
+    a.data.folders = a.data.folders.filter((f) => f.id !== id);
+    a.ui.folder = 'all';
+    await a.persist();
+  });
+  await page.unroute(/^https:\/\/c\.test\//);
+  await context.clearCookies({ domain: 'c.test' });
+  await open();
+  await page.setViewportSize({ width: 400, height: 640 });
 });
 
 await test('No page errors during the whole run', async () => {

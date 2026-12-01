@@ -1,7 +1,7 @@
 import { h, icon, domainOf, initial, relativeDay } from '../ui.js';
 import { removeBookmark, sortBookmarks, sortButton, sortHint, currentSort, grip, sortable, placeAt, emptyFolder } from './library.js';
 import { tabStrip, openAll } from './tabs.js';
-import { imageStrip } from './images.js';
+import { imageStrip, noteBroken } from './images.js';
 import { fsShell } from './shell.js';
 import { resolvePreview } from '../preview.js';
 import { setSettings } from '../vault.js';
@@ -32,7 +32,10 @@ function thumbnail(app, b) {
     if (!entry.isIntersecting) return;
     seen.disconnect();
     const hit = await resolvePreview(b.preview);
-    if (!hit) return plain();
+    if (!hit) {
+      noteBroken(b);
+      return plain();
+    }
     const img = h('img', { class: 'thumb-img', src: hit.url, alt: '', referrerPolicy: 'no-referrer' });
     const ratio = hit.width / hit.height;
     if (Math.abs(ratio / 1.91 - 1) < 0.15) return box.replaceChildren(img);

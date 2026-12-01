@@ -7,7 +7,7 @@ Tuckmark doesn't collect, send or sell any data.
 - Tuckmark has no server, no analytics and no third-party code.
 - Page images: when you save the page you're on, Tuckmark reads that page's preview image tags and stores the image addresses in your encrypted vault. In fullscreen, Tuckmark loads those images, and each site's icon (`/favicon.ico`, or the icon the page lists), from their websites, the same way any web page shows an image. Turn off **Settings → Fullscreen → Show page images** and Tuckmark makes no requests to websites.
 - Save all tabs: Tuckmark reads your open tabs' titles and addresses only when you press **Save all** (or **Save tabs** in fullscreen), and saves them straight into your encrypted vault. Nothing else is read or kept.
-- Get images: each page is fetched straight from its own site, without your cookies, only when you press **Get images**. Only the image addresses found are kept, inside your encrypted vault.
+- Get images: each page is fetched straight from its own site, without your cookies, only when you press **Get images**. Only the image addresses found are kept, inside your encrypted vault. The one exception is **Retry with cookies**, offered when a site answers with a browser check: pressing it fetches those pages again with this browser's cookies for those sites only, as a normal visit would.
 - Opening a support link (Buy Me a Coffee, GitHub) takes you to that website, which has its own privacy policy.
 
 ## Permissions
