@@ -1,5 +1,5 @@
 import { h, icon, SAVE_FAILED } from '../ui.js';
-import { fetchPreview, CHECK_PAGE, FINDER } from '../preview.js';
+import { fetchPreview, cleanPreview, CHECK_PAGE, FINDER } from '../preview.js';
 import { isWebUrl } from '../vault.js';
 
 // Fullscreen Thumbnails: fetch page images for bookmarks saved without one.
@@ -51,6 +51,13 @@ export function imageStrip(app) {
     if (ui.state === 'working') return paint('image', '', `Getting images · ${ui.done} of ${ui.total}`, `From ${ui.sites}`);
     if (ui.state === 'finished') {
       const head = ui.found ? `Found ${plural(ui.found, 'image')}` : 'No new images found';
+      if (ui.checks.length && ui.cookies) {
+        const first = app.data.bookmarks.find((b) => b.id === ui.checks[0]);
+        return paint('info', '', 'Still asked for a browser check',
+          `The site’s check has expired for this browser. Open the site once so Chrome passes it, then retry within a few minutes.`,
+          first && h('button', { type: 'button', class: 'btn small', onClick: () => app.open(first, 'normal') }, 'Open site'),
+          h('button', { type: 'button', class: 'btn small solid', onClick: () => start(app.data.bookmarks.filter((b) => ui.checks.includes(b.id)), true) }, 'Retry with cookies'));
+      }
       if (ui.checks.length) {
         return paint('info', '', head, `${plural(ui.checks.length, 'page')} asked for a browser check first. Retrying uses this browser’s cookies for ${ui.checks.length === 1 ? 'that site' : 'those sites'}, as when you visit.`,
           h('button', { type: 'button', class: 'btn small solid', onClick: () => start(app.data.bookmarks.filter((b) => ui.checks.includes(b.id)), true) }, 'Retry with cookies'));
@@ -84,7 +91,7 @@ export function imageStrip(app) {
 
   async function run(marks, origins, cookies) {
     const hosts = [...new Set(marks.map((b) => new URL(b.url).hostname.replace(/^www\./, '')))];
-    Object.assign(ui, { state: 'working', done: 0, total: marks.length, found: 0, none: 0, failed: 0, checks: [], sites: hosts.slice(0, 3).join(', ') + (hosts.length > 3 ? '…' : '') });
+    Object.assign(ui, { state: 'working', cookies, done: 0, total: marks.length, found: 0, none: 0, failed: 0, checks: [], sites: hosts.slice(0, 3).join(', ') + (hosts.length > 3 ? '…' : '') });
     draw();
     const queue = marks.slice();
     const worker = async () => {
@@ -94,10 +101,14 @@ export function imageStrip(app) {
         if (preview === CHECK_PAGE) ui.checks.push(b.id);
         else if (!preview) ui.failed += 1;
         else {
-          b.preview = preview;
+          // Images already saved stay first, so a card keeps the picture it had;
+          // when they had stopped loading, the new ones go first.
+          const old = b.preview?.candidates || [];
+          const order = broken.has(b.id) ? [...preview.candidates, ...old] : [...old, ...preview.candidates];
+          b.preview = cleanPreview({ candidates: order, icon: preview.icon || b.preview?.icon, v: preview.v });
           b.updatedAt = Date.now();
           broken.delete(b.id);
-          ui[preview.candidates.length ? 'found' : 'none'] += 1;
+          ui[b.preview.candidates.length ? 'found' : 'none'] += 1;
         }
         ui.done += 1;
         if (el.isConnected) draw();

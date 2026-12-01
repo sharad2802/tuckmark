@@ -31,10 +31,12 @@ function thumbnail(app, b) {
   const seen = new IntersectionObserver(async ([entry]) => {
     if (!entry.isIntersecting) return;
     seen.disconnect();
-    const hit = await resolvePreview(b.preview);
+    let hit = await resolvePreview(b.preview);
     if (!hit) {
-      noteBroken(b);
-      return plain();
+      plain();
+      // Only count it as broken once every image has had a long time to load.
+      hit = await resolvePreview(b.preview, { wait: 15000 });
+      if (!hit) return noteBroken(b);
     }
     const img = h('img', { class: 'thumb-img', src: hit.url, alt: '', referrerPolicy: 'no-referrer' });
     const ratio = hit.width / hit.height;

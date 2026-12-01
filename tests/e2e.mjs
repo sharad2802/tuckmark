@@ -1635,16 +1635,16 @@ await test('Get images: only in Thumbnails, and never with page images turned of
   await page.setViewportSize({ width: 400, height: 640 });
 });
 
-await test('Preview: only two image addresses are kept, and older entries are trimmed on unlock', async () => {
+await test('Preview: at most three image addresses are kept, and older entries are trimmed on unlock', async () => {
   const kept = await page.evaluate(async () => {
     const { cleanPreview, compactPreviews } = await import('./js/preview.js');
     const six = Array.from({ length: 6 }, (_, i) => ({ url: `https://img.test/${i}.png`, source: 'img', width: 1200, height: 630 }));
     const data = { bookmarks: [{ preview: { candidates: six, icon: 'https://site.test/icon.png' } }, { title: 'none' }] };
     return [cleanPreview({ candidates: six }).candidates.length, compactPreviews(data), data.bookmarks[0].preview, compactPreviews(data)];
   });
-  assert.equal(kept[0], 2);
+  assert.equal(kept[0], 3);
   assert.equal(kept[1], true);
-  assert.deepEqual(kept[2], { candidates: [{ url: 'https://img.test/0.png', source: 'img' }, { url: 'https://img.test/1.png', source: 'img' }], icon: 'https://site.test/icon.png' });
+  assert.deepEqual(kept[2], { candidates: [0, 1, 2].map((i) => ({ url: `https://img.test/${i}.png`, source: 'img' })), icon: 'https://site.test/icon.png' });
   assert.equal(kept[3], false, 'already trimmed entries are left alone');
 });
 
@@ -1870,6 +1870,65 @@ await test('Get images: a page that asks for a browser check offers Retry with c
   });
   await page.unroute(/^https:\/\/c\.test\//);
   await context.clearCookies({ domain: 'c.test' });
+  await open();
+  await page.setViewportSize({ width: 400, height: 640 });
+});
+
+await test('Preview: one image of each kind comes first, so a card falls back kind by kind before the icon', async () => {
+  const kept = await page.evaluate(async () => {
+    const { cleanPreview } = await import('./js/preview.js');
+    const c = (source, name) => ({ source, url: `https://img.test/${name}.png` });
+    return cleanPreview({ candidates: [c('og:image', 'og1'), c('og:image', 'og2'), c('poster', 'poster'), c('script', 'script'), c('img', 'page')], icon: 'https://site.test/icon.png' });
+  });
+  assert.deepEqual(kept.candidates.map((x) => x.source), ['og:image', 'poster', 'script']);
+  assert.equal(kept.icon, 'https://site.test/icon.png');
+});
+
+await test('Get images: a card whose image stopped loading gets the new one first, and keeps the old one behind it', async () => {
+  await openFull([]);
+  await page.route(/^https:\/\/a\.test\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><head><title>A</title><meta property="og:image" content="https://img.test/big.png"></head></html>' }));
+  await page.evaluate(() => { chrome.permissions.request = async () => true; chrome.permissions.remove = async () => true; });
+  const id = await app(async (a) => {
+    const f = { id: crypto.randomUUID(), name: 'Chain test', createdAt: Date.now() };
+    const b = { id: crypto.randomUUID(), title: 'Stale', url: 'https://a.test/stale', folderId: f.id, createdAt: Date.now(), visits: 0, preview: { candidates: [{ url: 'https://img.test/gone.png', source: 'og:image' }], icon: null, v: 2 } };
+    a.data.folders.push(f);
+    a.data.bookmarks.push(b);
+    await a.persist();
+    Object.assign(a.ui, { folder: f.id, images: { state: 'idle' } });
+    a.settings.fullView = 'grid';
+    a.refresh();
+    return b.id;
+  });
+  await page.locator('.images-strip', { hasText: '1 bookmark needs a page image' }).waitFor();
+  await images().getByRole('button', { name: 'Get images' }).click();
+  await page.locator('.images-strip', { hasText: 'Found 1 image' }).waitFor();
+  const urls = await app((a, id) => a.data.bookmarks.find((b) => b.id === id).preview.candidates.map((c) => c.url), id);
+  assert.deepEqual(urls, ['https://img.test/big.png', 'https://img.test/gone.png']);
+  await page.unroute(/^https:\/\/a\.test\//);
+});
+
+await test('Get images: still blocked after Retry with cookies, it says to open the site first', async () => {
+  await page.route(/^https:\/\/c\.test\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': route.request().headers().origin || '*', 'access-control-allow-credentials': 'true' }, body: '<html><head><script>function leastFactor(n) { return n; }</script></head></html>' }));
+  await app(async (a) => {
+    const f = a.data.folders.find((x) => x.name === 'Chain test');
+    a.data.bookmarks.push({ id: crypto.randomUUID(), title: 'Checked', url: 'https://c.test/one', folderId: f.id, createdAt: Date.now(), visits: 0 });
+    await a.persist();
+    a.ui.images = { state: 'idle' };
+    a.refresh();
+  });
+  await images().getByRole('button', { name: 'Get images' }).click();
+  await images().getByRole('button', { name: 'Retry with cookies' }).click();
+  await page.locator('.images-strip', { hasText: 'Still asked for a browser check' }).waitFor();
+  assert.match(await images().innerText(), /Open the site once so Chrome passes it, then retry within a few minutes/);
+  assert.ok(await images().getByRole('button', { name: 'Open site' }).isVisible());
+  await page.unroute(/^https:\/\/c\.test\//);
+  await app(async (a) => {
+    const id = a.data.folders.find((f) => f.name === 'Chain test').id;
+    a.data.bookmarks = a.data.bookmarks.filter((b) => b.folderId !== id);
+    a.data.folders = a.data.folders.filter((f) => f.id !== id);
+    a.ui.folder = 'all';
+    await a.persist();
+  });
   await open();
   await page.setViewportSize({ width: 400, height: 640 });
 });

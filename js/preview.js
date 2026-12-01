@@ -124,12 +124,14 @@ export function cleanPreview(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const url = (value) => (typeof value === 'string' && /^https:\/\//i.test(value) && value.length <= 2048 ? value : null);
   const list = Array.isArray(raw.candidates) ? raw.candidates : raw.url ? [{ url: raw.url, source: raw.sourceTag, width: raw.width, height: raw.height }] : [];
-  // Two addresses are kept: the first almost always loads, the second covers it.
+  // Up to three addresses, one of each kind first (sharing tag, poster, player
+  // settings…), so a card falls back kind by kind before the site icon.
   // Image sizes aren't stored; they're measured when a card is shown.
-  const candidates = list
+  const all = list
     .map((c) => c && { url: url(c.url), source: SOURCES.includes(c.source) ? c.source : null })
-    .filter((c) => c && c.url)
-    .slice(0, 2);
+    .filter((c, i, arr) => c && c.url && arr.findIndex((d) => d?.url === c.url) === i);
+  const firsts = all.filter((c, i) => all.findIndex((d) => d.source === c.source) === i).slice(0, 3);
+  const candidates = all.filter((c) => firsts.includes(c) || firsts.length + all.filter((d) => !firsts.includes(d)).indexOf(c) < 3);
   const icon = url(raw.icon);
   const out = candidates.length || icon ? { candidates, icon } : { candidates: [], icon: null, checked: true };
   if (Number.isInteger(raw.v)) out.v = raw.v;
@@ -156,8 +158,9 @@ function probe(url, wait) {
   if (sizes.has(url)) return Promise.resolve(sizes.get(url));
   return new Promise((resolve) => {
     const img = new Image();
-    const done = (size) => { clearTimeout(timer); img.onload = img.onerror = null; sizes.set(url, size); resolve(size); };
-    const timer = setTimeout(() => done(null), wait);
+    const done = (size, keep = true) => { clearTimeout(timer); img.onload = img.onerror = null; if (keep) sizes.set(url, size); resolve(size); };
+    // A slow image isn't a broken one, so a timeout isn't remembered.
+    const timer = setTimeout(() => done(null, false), wait);
     img.referrerPolicy = 'no-referrer';
     img.onload = () => done({ width: img.naturalWidth, height: img.naturalHeight });
     img.onerror = () => done(null);

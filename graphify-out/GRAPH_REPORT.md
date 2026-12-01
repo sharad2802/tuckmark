@@ -1,17 +1,17 @@
 # Graph Report - tuckmark  (2026-12-01)
 
 ## Corpus Check
-- 37 files · ~45,532 words
+- 37 files · ~46,286 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 470 nodes · 1296 edges · 17 communities (14 shown, 3 thin omitted)
+- 470 nodes · 1299 edges · 17 communities (14 shown, 3 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1ff92582`
+- Built from commit: `94a01960`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -111,7 +111,7 @@ Cohesion: 0.20
 Nodes (10): devDependencies, playwright@^1.50.0, name, private, scripts, test, test:e2e, type (+2 more)
 
 ### Community 15 - "preview.js"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (24): capturePreview(), CHECK_PAGE, cleanPreview(), compactPreviews(), fetchPreview(), FINDER, findPreview(), probe() (+16 more)
 
 ### Community 16 - "app.js"
