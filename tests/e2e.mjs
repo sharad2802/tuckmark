@@ -1807,6 +1807,14 @@ await test('Save all tabs: the tab you are on gets its page image while saving',
   await settle();
 });
 
+await test('Preview: when no big image loads, a smaller one still beats the site icon', async () => {
+  const p = await preview(`
+    <meta property="og:image" content="https://img.test/gone.png">
+    <meta property="twitter:image" content="https://img.test/small.png">
+    <link rel="icon" href="/favicon.png">`);
+  assert.deepEqual([p.url, p.sourceTag, p.small], ['https://img.test/small.png', 'twitter:image', true]);
+});
+
 await test('Preview: a video poster is used when a page has no image tags', async () => {
   const p = await preview('<video poster="https://img.test/big.png"></video><img src="https://img.test/mid.png" width="640" height="360">');
   assert.deepEqual([p.url, p.sourceTag], ['https://img.test/big.png', 'poster']);

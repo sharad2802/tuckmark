@@ -7,6 +7,8 @@
 // loads the candidates in order and keeps the first one that is big enough.
 
 const MIN_SIZE = 200;
+// Smaller pictures still beat the site icon when nothing bigger loads.
+const SMALL_SIZE = 80;
 const SOURCES = ['og:image', 'twitter:image', 'json-ld', 'poster', 'script', 'itemprop', 'image_src', 'img'];
 
 // Raised when the finder learns new places to look, so pages it found nothing
@@ -79,7 +81,7 @@ export function findPreview(doc = document, base = location.href) {
       const height = (loaded && img.naturalHeight) || Number(img.getAttribute('height')) || box.height || 0;
       return { url, width, height };
     })
-    .filter((x) => !x.width || !x.height || Math.min(x.width, x.height) >= 200)
+    .filter((x) => !x.width || !x.height || Math.min(x.width, x.height) >= 80)
     .sort((a, b) => b.width * b.height - a.width * a.height)
     .slice(0, 2);
 
@@ -178,16 +180,18 @@ export async function resolvePreview(preview, { wait = 4000 } = {}) {
     if (last && last[0].source === c.source) last.push(c);
     else groups.push([c]);
   }
+  const result = (c) => ({ url: c.url, width: c.width, height: c.height, sourceTag: c.source, isHighRes: c.width >= 1200 && c.height >= 630, small: Math.min(c.width, c.height) < MIN_SIZE });
+  let fallback = null;
   for (const group of groups) {
-    const sized = await Promise.all(group.map(async (c) => {
+    const sized = (await Promise.all(group.map(async (c) => {
       const size = await probe(c.url, wait);
-      return size && Math.min(size.width, size.height) >= MIN_SIZE ? { ...c, ...size } : null;
-    }));
-    const best = sized.filter(Boolean).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-    if (!best) continue;
-    return { url: best.url, width: best.width, height: best.height, sourceTag: best.source, isHighRes: best.width >= 1200 && best.height >= 630 };
+      return size && Math.min(size.width, size.height) >= SMALL_SIZE ? { ...c, ...size } : null;
+    }))).filter(Boolean).sort((a, b) => b.width * b.height - a.width * a.height);
+    const best = sized.find((c) => Math.min(c.width, c.height) >= MIN_SIZE);
+    if (best) return result(best);
+    fallback ||= sized[0];
   }
-  return null;
+  return fallback ? result(fallback) : null;
 }
 
 // Reads a page's preview tags without opening it: the HTML is fetched without
