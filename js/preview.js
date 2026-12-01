@@ -140,6 +140,19 @@ export async function resolvePreview(preview, { wait = 4000 } = {}) {
   return null;
 }
 
+// Reads a page's preview tags without opening it: the HTML is fetched without
+// cookies and parsed here, never run. Needs host access to the page's site.
+export async function fetchPreview(url, { wait = 8000 } = {}) {
+  try {
+    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) });
+    if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return null;
+    const doc = new DOMParser().parseFromString((await res.text()).slice(0, 2_000_000), 'text/html');
+    return cleanPreview(findPreview(doc, res.url || url));
+  } catch {
+    return null;
+  }
+}
+
 export async function capturePreview(tabId) {
   try {
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: findPreview });

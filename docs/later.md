@@ -2,6 +2,12 @@
 
 Ideas that are agreed but not built yet. Newest first.
 
+## Reuse the fullscreen window
+Every press of **Go fullscreen** opens another window, even when Tuckmark's fullscreen window is already open. Find the existing one (it's an extension page with `full` in its address) and bring it forward with `chrome.windows.update(id, { focused: true })` instead.
+
+## Image for the active tab when saving all tabs
+**Save all tabs** saves titles and addresses only. `activeTab` already lets Tuckmark read the tab you're on, so it could find that one tab's image while saving, with no new permission. The other tabs can use **Get images** in fullscreen.
+
 ## Delete a folder
 There's no way to delete a folder yet, including the ones **Save all tabs** makes. Add **Delete folder** to the folder's menu, with **Undo** like bookmarks and notes. Decide first what happens to what's inside: delete it too, or move it to another folder.
 

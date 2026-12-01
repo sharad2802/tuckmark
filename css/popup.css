@@ -653,12 +653,12 @@ body.full { background: var(--bg); }
 .fs-table:has(> .fs-rows > .folder-empty) { border-color: transparent; }
 
 /* Save all tabs */
-.tab-strip {
+.tab-strip, .images-strip {
   position: relative; margin: 0 8px 8px; padding: 10px 8px 10px 12px; border-radius: 10px; flex: none;
   background: var(--surface); border: 1px solid var(--slip-border); display: flex; align-items: center; gap: 12px;
 }
-.tab-strip[hidden] { display: none; }
-.tab-strip small { font-size: 12px; line-height: 16px; color: var(--text-2); }
+.tab-strip[hidden], .images-strip[hidden] { display: none; }
+.tab-strip small, .images-strip small { font-size: 12px; line-height: 16px; color: var(--text-2); }
 .strip-tile {
   width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--bg); color: var(--text);
   display: flex; align-items: center; justify-content: center;
@@ -674,9 +674,9 @@ body.full { background: var(--bg); }
   font-size: 12px; flex: none;
 }
 .session-head .btn.small { height: 28px; padding: 0 10px; font-size: 12px; gap: 6px; }
-.fs-main .tab-strip { margin: 16px 24px 0; padding: 12px 8px 12px 16px; }
+.fs-main .tab-strip, .fs-main .images-strip { margin: 16px 24px 0; padding: 12px 8px 12px 16px; }
 .fs-main .strip-tile { width: 40px; height: 40px; }
-.fs-main .tab-strip .btn.small { height: 36px; }
+.fs-main .tab-strip .btn.small, .fs-main .images-strip .btn.small { height: 36px; }
 .picker { max-width: 320px; gap: 8px; font-weight: 400; }
 .pick-wrap { position: relative; flex: none; }
 .window-menu { top: calc(100% + 4px); right: 0; width: 340px; }
@@ -702,3 +702,4 @@ body.full .dialog { width: 440px; padding: 24px; border-radius: 16px; }
 .dialog-actions .btn { flex: 1; }
 body.full .dialog-actions { justify-content: flex-end; }
 body.full .dialog-actions .btn { flex: none; height: 40px; }
+.fs-main .images-strip:not(:first-child) { margin: 0 24px 16px; }
