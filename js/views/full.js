@@ -1,6 +1,7 @@
 import { h, icon, domainOf, initial, relativeDay } from '../ui.js';
 import { removeBookmark, sortBookmarks, sortButton, sortHint, currentSort, grip, sortable, placeAt, emptyFolder } from './library.js';
 import { tabStrip, openAll } from './tabs.js';
+import { imageStrip } from './images.js';
 import { fsShell } from './shell.js';
 import { resolvePreview } from '../preview.js';
 import { setSettings } from '../vault.js';
@@ -105,6 +106,7 @@ export function full(app) {
       : '');
     active = -1;
     closeMenu();
+    images.update(view === 'grid' ? rows : []);
     body.className = view === 'grid' ? 'fs-grid' : 'fs-rows';
     body.setAttribute('role', view === 'grid' ? 'list' : 'rowgroup');
     table.classList.toggle('as-grid', view === 'grid');
@@ -182,6 +184,7 @@ export function full(app) {
     onInput: (e) => { app.ui.q = e.target.value; fill(); if (app.ui.q) highlight(0); }
   });
 
+  const images = imageStrip(app);
   const table = h('div', { class: 'fs-table', role: 'table', 'aria-label': 'Bookmarks' },
     h('div', { class: 'fs-row fs-header', role: 'row' },
       h('span', { role: 'columnheader' }, 'Name'),
@@ -203,6 +206,7 @@ export function full(app) {
         sortButton(app),
         h('button', { type: 'button', class: 'btn small primary', onClick: () => app.go('save', { folderId: app.ui.folder }) }, icon('plus', 16), 'Add bookmark')
       ),
+      images,
       table,
       h('div', { class: 'fs-keys' },
         h('span', null, '↑↓ move'), h('span', null, '⏎ open'),

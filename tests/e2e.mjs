@@ -1526,6 +1526,98 @@ await test('Fullscreen: no other windows hides the strip, and the close button h
   await page.setViewportSize({ width: 400, height: 640 });
 });
 
+// Get images: page images for bookmarks saved without one, in fullscreen Thumbnails.
+const PAGES = {
+  'https://a.test/with-image': '<html><head><meta property="og:image" content="https://img.test/big.png"></head></html>',
+  'https://a.test/no-image': '<html><head><link rel="icon" href="/favicon.png"></head></html>'
+};
+
+async function imagesSetup() {
+  await openFull([]);
+  await page.route(/^https:\/\/(a|b)\.test\//, (route) => {
+    const body = PAGES[route.request().url()];
+    route.fulfill(body
+      ? { status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body }
+      : { status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: 'not a page' });
+  });
+  await page.evaluate(() => {
+    window.__img = { answer: false, asked: [], removed: [] };
+    chrome.permissions.request = async (p) => { window.__img.asked.push(p.origins); return window.__img.answer; };
+    chrome.permissions.remove = async (p) => { window.__img.removed.push(p.origins); return true; };
+  });
+  await app(async (a) => {
+    const folder = { id: crypto.randomUUID(), name: 'Image test', createdAt: Date.now() };
+    const mark = (title, url) => ({ id: crypto.randomUUID(), title, url, folderId: folder.id, createdAt: Date.now(), visits: 0 });
+    a.data.folders.push(folder);
+    a.data.bookmarks.push(mark('With image', 'https://a.test/with-image'), mark('No image', 'https://a.test/no-image'), mark('Down', 'https://b.test/down'));
+    await a.persist();
+    a.ui.folder = folder.id;
+    a.ui.images = { state: 'idle' };
+    a.settings.fullView = 'grid';
+    a.refresh();
+  });
+  await settle();
+}
+
+const images = () => page.locator('.images-strip');
+
+await test('Get images: Thumbnails says how many bookmarks have no image, for how many sites', async () => {
+  await imagesSetup();
+  assert.match(await images().innerText(), /3 bookmarks have no page image/);
+  assert.match(await images().innerText(), /2 sites\. Chrome asks first, for those sites only/);
+});
+
+await test('Get images: declining in Chrome fetches nothing and offers Try again', async () => {
+  await images().getByRole('button', { name: 'Get images' }).click();
+  await waitText('Images not fetched');
+  const state = await page.evaluate(() => window.__img);
+  assert.deepEqual(state.asked, [['https://a.test/*', 'https://b.test/*']], 'asks for those two sites only');
+  assert.equal((await data()).bookmarks.filter((b) => b.url.includes('.test/') && b.preview).length, 0);
+});
+
+await test('Get images: allowing fetches each page, saves what it finds, then gives the access back', async () => {
+  await page.evaluate(() => { window.__img.answer = true; });
+  await images().getByRole('button', { name: 'Try again' }).click();
+  await waitText('Found 1 image');
+  assert.match(await images().innerText(), /1 page had none, 1 site couldn’t be read\. They keep the site icon/);
+  const marks = (await data()).bookmarks.filter((b) => b.url.includes('.test/'));
+  const by = (u) => marks.find((b) => b.url === u);
+  assert.equal(by('https://a.test/with-image').preview.candidates[0].url, 'https://img.test/big.png');
+  assert.equal(by('https://a.test/with-image').preview.candidates[0].source, 'og:image');
+  assert.equal(by('https://a.test/no-image').preview.icon, 'https://a.test/favicon.png');
+  assert.equal(by('https://b.test/down').preview, undefined, 'a site that fails is left as it was');
+  assert.deepEqual((await page.evaluate(() => window.__img)).removed, [['https://a.test/*', 'https://b.test/*']]);
+});
+
+await test('Get images: only in Thumbnails, and never with page images turned off', async () => {
+  await app((a) => {
+    const id = a.data.folders.find((f) => f.name === 'Image test').id;
+    a.data.bookmarks.push({ id: crypto.randomUUID(), title: 'New', url: 'https://a.test/new', folderId: id, createdAt: Date.now(), visits: 0 });
+    a.ui.images = { state: 'idle' };
+    a.refresh();
+  });
+  await settle();
+  assert.match(await images().innerText(), /1 bookmark has no page image/, 'pages already tried this session are not offered again');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await settle();
+  assert.ok(await images().isHidden());
+  await page.getByRole('button', { name: 'Thumbnails', exact: true }).click();
+  await app((a) => { a.settings.previews = false; a.refresh(); });
+  await settle();
+  assert.ok(await images().isHidden());
+  await app(async (a) => {
+    a.settings.previews = true;
+    const id = a.data.folders.find((f) => f.name === 'Image test').id;
+    a.data.bookmarks = a.data.bookmarks.filter((b) => b.folderId !== id);
+    a.data.folders = a.data.folders.filter((f) => f.id !== id);
+    a.ui.folder = 'all';
+    await a.persist();
+  });
+  await page.unroute(/^https:\/\/(a|b)\.test\//);
+  await open();
+  await page.setViewportSize({ width: 400, height: 640 });
+});
+
 await test('No page errors during the whole run', async () => {
   assert.deepEqual(errors, [], JSON.stringify(errors));
 });
