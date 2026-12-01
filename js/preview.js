@@ -203,7 +203,8 @@ export async function fetchPreview(url, { cookies = false, wait = 8000 } = {}) {
     const res = await fetch(url, { credentials: cookies ? 'include' : 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(wait) });
     if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return null;
     const html = (await res.text()).slice(0, 3_000_000);
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+    // Inline handlers never run here; removing them stops Chrome logging each one it blocks.
+    const doc = new DOMParser().parseFromString(html.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ''), 'text/html');
     // A tiny page that is only a script is a visitor check a browser passes by running it.
     if (html.length < 5000 && doc.querySelector('script') && !doc.querySelector('meta, link, img') && !doc.title.trim()) return CHECK_PAGE;
     return { ...cleanPreview(findPreview(doc, res.url || url)), v: FINDER };

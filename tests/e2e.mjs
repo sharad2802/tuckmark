@@ -1545,7 +1545,7 @@ await test('Fullscreen: no other windows hides the strip, and the close button h
 
 // Get images: page images for bookmarks saved without one, in fullscreen Thumbnails.
 const PAGES = {
-  'https://a.test/with-image': '<html><head><meta property="og:image" content="https://img.test/big.png"></head></html>',
+  'https://a.test/with-image': '<html><head><meta property="og:image" content="https://img.test/big.png"></head><body onload="track()"><img src="x.png" onerror="fallback()"></body></html>',
   'https://a.test/no-image': '<html><head><link rel="icon" href="/favicon.png"></head></html>'
 };
 
