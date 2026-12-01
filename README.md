@@ -152,7 +152,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Press the lock icon to lock straight away, or let auto-lock do it.
 - **Settings → Export backup** downloads an encrypted `.vault` file.
 - **Settings → Restore** opens a tab where you pick a `.vault` file, enter the passphrase it was made with, and choose **Merge** or **Replace**. Only web addresses are restored.
-- The footer always shows the sync status: **Synced**, **On this device only**, **Sync paused**, or **Sync full** when the vault is too big for Chrome sync. Chrome gives each extension about 100 KB; compressed, that's room for around 350 bookmarks with page images. Click it to open Settings.
+- The footer always shows the sync status: **Synced**, **On this device only**, **Sync paused**, or **Sync full** when the vault is too big for Chrome sync. Chrome gives each extension about 100 KB; compressed, that's room for around 150 bookmarks with page images, or about twice as many without. Click it to open Settings.
 
 ### Decoy passphrase (optional)
 1. **Settings → Decoy passphrase**. Enter your real passphrase, then a different decoy passphrase twice.
