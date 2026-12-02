@@ -39,7 +39,7 @@ HOW YOUR DATA IS PROTECTED
 • No account, no server, no analytics, no ads
 • Tuckmark never reads your Chrome bookmarks or browsing history
 • Extra permissions are asked for only when you use the feature that needs them, and site access for page images is given back as soon as it's done
-• Free and open source under the MIT licence: https://github.com/sharad2802/tuckmark
+• Free, with all the code public on GitHub: https://github.com/sharad2802/tuckmark
 
 Tuckmark also works in Microsoft Edge, Brave and other Chromium browsers.
 ```
@@ -88,6 +88,6 @@ Tuckmark stores the user's bookmarks and notes in an encrypted, passphrase-locke
 
 **Website:** the Chrome Web Store page, once it's live.
 
-**Topics:** `chrome-extension`, `bookmarks`, `bookmark-manager`, `private-bookmarks`, `password-protected`, `encrypted-notes`, `incognito`, `privacy`, `encryption`, `aes-256`, `manifest-v3`, `notes`, `security`, `open-source`
+**Topics:** `chrome-extension`, `bookmarks`, `bookmark-manager`, `private-bookmarks`, `password-protected`, `encrypted-notes`, `incognito`, `privacy`, `encryption`, `aes-256`, `manifest-v3`, `notes`, `security`
 
 After the store listing is live, put its link at the top of the README's **Install** section.
