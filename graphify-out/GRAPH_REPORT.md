@@ -1,17 +1,17 @@
 # Graph Report - tuckmark  (2026-12-02)
 
 ## Corpus Check
-- 36 files · ~42,474 words
+- 36 files · ~42,510 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .css 2)
 
 ## Summary
-- 487 nodes · 1315 edges · 22 communities (18 shown, 4 thin omitted)
+- 487 nodes · 1299 edges · 21 communities (17 shown, 4 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 39 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `607d8d12`
+- Built from commit: `d7322528`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -31,7 +31,6 @@
 - package.json
 - Do later
 - preview.js
-- app.js
 - README.md
 - FAQ
 - Security design
@@ -45,10 +44,10 @@
 4. `library()` - 22 edges
 5. `fill()` - 21 edges
 6. `getRecord()` - 20 edges
-7. `settings()` - 20 edges
+7. `create()` - 18 edges
 8. `field()` - 18 edges
-9. `create()` - 18 edges
-10. `noteEdit()` - 18 edges
+9. `noteEdit()` - 18 edges
+10. `fsShell()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `onSubmit()` --indirect_call--> `data()`  [INFERRED]
@@ -59,21 +58,21 @@
   js/views/notes.js → tests/e2e.mjs
 - `fresh()` --calls--> `create()`  [EXTRACTED]
   tests/vault.test.mjs → js/vault.js
-- `twoDevices()` --calls--> `unlock()`  [EXTRACTED]
+- `fresh()` --calls--> `flushSync()`  [EXTRACTED]
   tests/vault.test.mjs → js/vault.js
 
 ## Import Cycles
 - 2-file cycle: `js/views/folders.js -> js/views/library.js -> js/views/folders.js`
 
-## Communities (22 total, 4 thin omitted)
+## Communities (21 total, 4 thin omitted)
 
 ### Community 0 - "vault.js"
-Cohesion: 0.07
-Nodes (80): start(), AES, boxSize(), bucket(), dec, deriveKek(), distance(), enc (+72 more)
+Cohesion: 0.06
+Nodes (87): start(), AES, boxSize(), bucket(), dec, deriveKek(), distance(), enc (+79 more)
 
 ### Community 1 - "h"
 Cohesion: 0.14
-Nodes (42): LINKS, strength(), applyTheme(), download(), field(), h(), header(), logoMark() (+34 more)
+Nodes (43): LINKS, strength(), applyTheme(), download(), field(), h(), header(), logoMark() (+35 more)
 
 ### Community 2 - "library.js"
 Cohesion: 0.14
@@ -116,12 +115,8 @@ Cohesion: 0.20
 Nodes (10): devDependencies, playwright@^1.50.0, name, private, scripts, test, test:e2e, type (+2 more)
 
 ### Community 15 - "preview.js"
-Cohesion: 0.14
-Nodes (25): capturePreview(), CHECK_PAGE, cleanPreview(), compactPreviews(), fetchPreview(), FINDER, findPreview(), probe() (+17 more)
-
-### Community 16 - "app.js"
-Cohesion: 0.14
-Nodes (14): app, currentTab(), FULL_PANES, LIVE_VIEWS, params, render(), root, takePending() (+6 more)
+Cohesion: 0.10
+Nodes (31): app, currentTab(), FULL_PANES, LIVE_VIEWS, params, render(), root, takePending() (+23 more)
 
 ### Community 17 - "README.md"
 Cohesion: 0.17
@@ -147,16 +142,16 @@ Nodes (4): Chrome Web Store listing, GitHub repository, Privacy tab, Store listi
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `h()` connect `h` to `library.js`, `shell.js`, `notes.js`, `tabs.js`, `preview.js`, `app.js`?**
+- **Why does `h()` connect `h` to `library.js`, `shell.js`, `notes.js`, `tabs.js`, `preview.js`?**
   _High betweenness centrality (0.098) - this node is a cross-community bridge._
 - **What connects `./js/app.js`, `./js/vault.js` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `vault.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.07066167290886392 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06287363430220573 - nodes in this community are weakly interconnected._
 - **Why does `data()` connect `e2e.mjs` to `h`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Should `h` be split into smaller, more focused modules?**
-  _Cohesion score 0.14122448979591837 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13725490196078433 - nodes in this community are weakly interconnected._
 - **Why does `noteEdit()` connect `shell.js` to `notes.js`, `h`, `e2e.mjs`, `tabs.js`?**
   _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Should `library.js` be split into smaller, more focused modules?**
