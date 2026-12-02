@@ -53,7 +53,7 @@ Tuckmark also works in Microsoft Edge, Brave and other Chromium browsers.
 
 **Small promo tile** (440×280, optional but shown in store collections): icon, "Tuckmark", "Private bookmarks, locked and encrypted".
 
-**Homepage URL:** https://github.com/sharad2802/tuckmark
+**Homepage URL:** https://sharad2802.github.io/tuckmark/
 **Support URL:** https://github.com/sharad2802/tuckmark/issues
 
 ## Privacy tab
@@ -86,7 +86,7 @@ Tuckmark stores the user's bookmarks and notes in an encrypted, passphrase-locke
 
 **About:** Private, encrypted bookmarks and notes for Chrome. Password-protect bookmarks, open them in incognito, decoy passphrase, encrypted sync and backups. No servers, no tracking.
 
-**Website:** the Chrome Web Store page, once it's live.
+**Website:** https://sharad2802.github.io/tuckmark/
 
 **Topics:** `chrome-extension`, `bookmarks`, `bookmark-manager`, `private-bookmarks`, `password-protected`, `encrypted-notes`, `incognito`, `privacy`, `encryption`, `aes-256`, `manifest-v3`, `notes`, `security`
 
