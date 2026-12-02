@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Secure, private bookmarks and notes for Chrome.</b><br>
-  Tuck links and notes away behind a passphrase, with a decoy passphrase for when someone makes you unlock. Open them in a normal tab or incognito, sort them into folders, and back everything up as one encrypted file.
+  Tuckmark is a free, open-source Chrome extension that hides your bookmarks and notes behind a passphrase and encrypts them on your device. Open links in a normal tab or incognito, sort them into folders, keep a decoy passphrase for when someone makes you unlock, and back everything up as one encrypted file.
 </p>
 
 <p align="center">
@@ -17,9 +17,9 @@
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-272343">
 </p>
 
-> **New in 1.7: Get images.** In fullscreen Thumbnails, one button fetches the page image for bookmarks saved without one. [How it works](#fullscreen-and-thumbnails)
+> **New in 1.11: better page images.** **Get images** now finds video posters, player settings and lazy-loaded pictures, and can retry sites that show a browser check. [How it works](#fullscreen-and-thumbnails)
 >
-> **New in 1.6: Save all tabs.** One click puts every tab in the window into a new folder, with **Undo**, **Rename** and **Open all**. [How it works](#save-all-your-tabs)
+> **New in 1.9: rename and delete folders,** with **Undo**. [How it works](#rename-or-delete-a-folder)
 
 <p align="center">
   <img src="docs/screenshots/hero.png" alt="Tuckmark library in day mode with one-click Save, the folder picker when saving a page, and the library in night mode with the Incognito switch on">
@@ -34,6 +34,17 @@ Chrome's bookmarks are visible to anyone who opens your browser. Most "private b
 Tuckmark encrypts everything on your device with a real passphrase. There are no accounts, no servers and no analytics. The code is short, readable and open, so you can check every line.
 
 A lock only helps until someone stands over you and says "open it". So Tuckmark has a **decoy passphrase**: type it instead of your real one and Tuckmark opens a second, ordinary-looking vault of recipes and travel links. Both vaults are stored at the same size, so nothing shows that a second one exists. See [Decoy passphrase](#decoy-passphrase-optional) to set it up.
+
+## How Tuckmark compares
+
+| | Chrome bookmarks | Incognito window | Tuckmark |
+| --- | --- | --- | --- |
+| Hidden from others who use your browser | No | Nothing is kept | Yes, behind a passphrase |
+| Encrypted on your device | No | Nothing is kept | Yes, AES-256-GCM |
+| Still there after you close the window | Yes | No | Yes |
+| Opens links without adding to history | No | Yes | Yes, with the Incognito switch |
+| Decoy for when you're made to unlock | No | No | Yes |
+| Encrypted notes | No | No | Yes |
 
 ## Features
 
@@ -190,6 +201,38 @@ On the lock screen, choose **Use recovery code**, enter the code, and set a new 
 - Thumbnails store only image addresses, inside the encrypted vault. Images and site icons load from their websites only in fullscreen, and only while Show page images is on.
 
 Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected is in [PRIVACY.md](PRIVACY.md).
+
+## FAQ
+
+### How do I password-protect bookmarks in Chrome?
+Chrome has no built-in way to lock bookmarks. Install Tuckmark, choose a passphrase, and save pages with its **Save** button or the right-click **Save to Tuckmark** item. They're stored encrypted, and nobody can see them without your passphrase. Your regular Chrome bookmarks aren't touched.
+
+### Can I hide bookmarks from other people who use my computer?
+Yes. Bookmarks saved in Tuckmark don't appear in Chrome's bookmark bar or bookmark manager. They're only visible inside Tuckmark after you unlock it, and the vault locks itself after a few minutes of inactivity and whenever Chrome closes.
+
+### Can I open my bookmarks in incognito?
+Yes. Set the switch at the top to **Incognito** and every link opens in an incognito window, so the visit isn't added to your history. Turn on **Allow in Incognito** for Tuckmark in `chrome://extensions` first. Inside an incognito window, links stay in that window.
+
+### Can the developer or Google read my bookmarks?
+No. Everything is encrypted on your device with a key only your passphrase or recovery code can unlock. Tuckmark has no server, account or analytics. If you turn on sync, Google stores only the encrypted vault, which it can't read.
+
+### What happens if I forget my passphrase?
+Use the 20-character recovery code you saved during setup: choose **Use recovery code** on the lock screen and set a new passphrase. Without the passphrase or the recovery code, nobody can open the vault, including the developer. There's no back door.
+
+### Does Tuckmark sync between computers?
+Yes, if you want it to. Turn on **Keep an encrypted copy in Chrome sync** during setup or in Settings, and the encrypted vault travels through your Google account to your other computers. Changes from two computers merge item by item. Leave it off to keep everything on one device.
+
+### What is a decoy passphrase?
+A second passphrase that opens a separate, harmless-looking vault of recipes and travel links. If someone forces you to unlock Tuckmark, type the decoy instead of your real passphrase. Both vaults are stored at the same size, so nothing shows that a second vault exists.
+
+### Can Tuckmark import my existing Chrome bookmarks?
+No. Tuckmark never reads your Chrome bookmarks or history. Save pages one at a time, or press **Save all** to put every open tab into a folder in one click. Encrypted `.vault` backups from another copy of Tuckmark can be restored or merged.
+
+### Does it work in Edge, Brave or other browsers?
+Yes. Tuckmark works in Chrome 127 or later and in other Chromium browsers such as Microsoft Edge and Brave. Load it unpacked from this repository, the same way as in Chrome.
+
+### Is Tuckmark free?
+Yes. Tuckmark is free and open source under the MIT licence, with no ads, no tracking and no paid tier. You can read every line of the code in this repository.
 
 ## Tests
 

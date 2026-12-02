@@ -3,7 +3,7 @@
   "1": "h",
   "2": "library.js",
   "3": "e2e.mjs",
-  "4": "README.md",
+  "4": "How to use it",
   "5": "manifest.json",
   "6": "shell.js",
   "7": "steps",
@@ -15,5 +15,10 @@
   "13": "package.json",
   "14": "Do later",
   "15": "preview.js",
-  "16": "app.js"
+  "16": "app.js",
+  "17": "README.md",
+  "18": "FAQ",
+  "19": "Security design",
+  "20": "Chrome Web Store listing",
+  "21": "PRIVACY.md"
 }
