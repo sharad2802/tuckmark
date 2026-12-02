@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Secure, private bookmarks and notes for Chrome.</b><br>
-  Tuckmark is a free, open-source Chrome extension that hides your bookmarks and notes behind a passphrase and encrypts them on your device. Open links in a normal tab or incognito, sort them into folders, keep a decoy passphrase for when someone makes you unlock, and back everything up as one encrypted file.
+  Tuckmark is a free, source-available Chrome extension that hides your bookmarks and notes behind a passphrase and encrypts them on your device. Open links in a normal tab or incognito, sort them into folders, keep a decoy passphrase for when someone makes you unlock, and back everything up as one encrypted file.
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-272343">
   <img alt="AES-256-GCM" src="https://img.shields.io/badge/encryption-AES--256--GCM-272343">
   <img alt="No tracking" src="https://img.shields.io/badge/tracking-none-272343">
-  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-272343">
+  <img alt="Sustainable Use License" src="https://img.shields.io/badge/licence-Sustainable%20Use-272343">
 </p>
 
 > **New in 1.11: better page images.** **Get images** now finds video posters, player settings and lazy-loaded pictures, and can retry sites that show a browser check. [How it works](#fullscreen-and-thumbnails)
@@ -232,7 +232,7 @@ No. Tuckmark never reads your Chrome bookmarks or history. Save pages one at a t
 Yes. Tuckmark works in Chrome 127 or later and in other Chromium browsers such as Microsoft Edge and Brave. Load it unpacked from this repository, the same way as in Chrome.
 
 ### Is Tuckmark free?
-Yes. Tuckmark is free and open source under the MIT licence, with no ads, no tracking and no paid tier. You can read every line of the code in this repository.
+Yes. Tuckmark is free, with no ads, no tracking and no paid tier. Its code is public under the Sustainable Use License, so you can read every line of it in this repository.
 
 ## Tests
 
@@ -284,10 +284,12 @@ There's no build step and no dependencies. Everything is plain JavaScript module
 
 ## Support
 
-Tuckmark is free and open source, with no ads and no tracking. If it's useful to you, star the repo or support it from the extension's **Settings** page.
+Tuckmark is free, with no ads and no tracking. If it's useful to you, star the repo or support it from the extension's **Settings** page.
 
 Found a bug or have an idea? [Open an issue](https://github.com/sharad2802/tuckmark/issues).
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Sharad
+[Sustainable Use License 1.0](LICENSE) © 2026 Sharad
+
+You can use, change and share Tuckmark for personal and non-commercial purposes, free of charge. Selling it, or including it in a paid product, isn't allowed. The licence doesn't cover the Tuckmark name or logo.

@@ -174,7 +174,7 @@ export function settings(app) {
         h('div', { class: 'item column' },
           h('div', { class: 'support-head' },
             h('span', { class: 'cup' }, icon('coffee', 20)),
-            text('Free and open source', 'No ads, no tracking. Support keeps it going.')
+            text('Free to use', 'No ads, no tracking. Support keeps it going.')
           ),
           support
         )
