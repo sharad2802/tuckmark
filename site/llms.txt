@@ -1,0 +1,20 @@
+# Tuckmark
+
+> Tuckmark is a free Chrome extension that keeps bookmarks and notes behind a passphrase, encrypted on the user's device with AES-256-GCM. It has no account, no server and no analytics.
+
+- Saves the current page in one click, every open tab at once, or any page from the right-click menu
+- Opens links in a normal or incognito window with one switch
+- A decoy passphrase opens a second, harmless vault if someone forces the user to unlock
+- A recovery code restores access if the passphrase is forgotten
+- Encrypted notes, optional encrypted sync through Chrome, encrypted backups
+- Works in Chrome 127 or later, Microsoft Edge and Brave
+- Code is public under the Sustainable Use License; made by Sharad
+
+## Links
+
+- [Website](https://sharad2802.github.io/tuckmark/)
+- [Source code](https://github.com/sharad2802/tuckmark)
+- [Latest release](https://github.com/sharad2802/tuckmark/releases/latest)
+- [User guide](https://github.com/sharad2802/tuckmark/blob/main/docs/guide.md)
+- [Security design](https://github.com/sharad2802/tuckmark/blob/main/SECURITY.md)
+- [Privacy policy](https://github.com/sharad2802/tuckmark/blob/main/PRIVACY.md)

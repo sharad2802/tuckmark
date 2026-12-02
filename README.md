@@ -131,6 +131,7 @@ Details: [how it works](docs/guide.md#how-it-keeps-your-data-safe), [security de
 
 ## More
 
+- [Website](https://sharad2802.github.io/tuckmark/): what Tuckmark does, in one page
 - [User guide](docs/guide.md): every feature, step by step
 - [What's new](https://github.com/sharad2802/tuckmark/releases): release notes
 - [Development and tests](docs/development.md): running the test suites and the project layout

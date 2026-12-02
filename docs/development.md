@@ -44,6 +44,7 @@ js/session.js      Holds the unlocked key in memory-only session storage
 js/views/          One file per group of screens
 css/popup.css      Day and night themes
 tests/             Node tests with a mocked chrome.storage
+site/              The website, published to GitHub Pages by .github/workflows/pages.yml
 ```
 
 There's no build step and no dependencies. Everything is plain JavaScript modules, so you can edit a file and reload the extension.

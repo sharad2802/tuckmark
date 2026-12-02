@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuckmark – Password-protect bookmarks in Chrome</title>
+<meta name="description" content="Free Chrome extension that hides your bookmarks and notes behind a passphrase. AES-256 encrypted on your device, opens links in incognito, with a decoy vault.">
+<link rel="canonical" href="https://sharad2802.github.io/tuckmark/">
+<meta name="theme-color" content="#272343">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tuckmark">
+<meta property="og:title" content="Tuckmark – Password-protect bookmarks in Chrome">
+<meta property="og:description" content="Free Chrome extension that keeps your bookmarks and notes behind a passphrase, encrypted on your device. With a decoy vault for when someone makes you unlock.">
+<meta property="og:url" content="https://sharad2802.github.io/tuckmark/">
+<meta property="og:image" content="https://sharad2802.github.io/tuckmark/img/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Tuckmark: private bookmarks and notes, locked and encrypted">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Tuckmark",
+  "description": "Free Chrome extension that keeps bookmarks and notes behind a passphrase, encrypted on your device with AES-256, with a Normal / Incognito switch, a decoy passphrase, encrypted sync and backups.",
+  "url": "https://sharad2802.github.io/tuckmark/",
+  "image": "https://sharad2802.github.io/tuckmark/img/social-preview.png",
+  "applicationCategory": "BrowserApplication",
+  "operatingSystem": "Google Chrome 127 or later, Microsoft Edge, Brave",
+  "softwareVersion": "1.11.3",
+  "downloadUrl": "https://github.com/sharad2802/tuckmark/releases/latest",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Sharad", "url": "https://github.com/sharad2802", "sameAs": ["https://github.com/sharad2802"] },
+  "sameAs": ["https://github.com/sharad2802/tuckmark"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    { "@type": "Question", "name": "How do I password-protect bookmarks in Chrome?", "acceptedAnswer": { "@type": "Answer", "text": "Chrome has no built-in way to lock bookmarks. Add Tuckmark, choose a passphrase, and save pages with its Save button or the right-click menu. They're stored encrypted, and nobody can see them without your passphrase. Your regular Chrome bookmarks aren't touched." } },
+    { "@type": "Question", "name": "Can I hide bookmarks from other people who use my computer?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Bookmarks saved in Tuckmark don't appear in Chrome's bookmark bar or bookmark manager. They're visible only inside Tuckmark after you unlock it, and it locks itself after a few minutes away and whenever Chrome closes." } },
+    { "@type": "Question", "name": "Can I open my bookmarks in incognito?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set the switch to Incognito and every link opens in an incognito window, so the visit isn't added to your history. Turn on Allow in Incognito for Tuckmark in chrome://extensions first." } },
+    { "@type": "Question", "name": "Can the developer or Google read my bookmarks?", "acceptedAnswer": { "@type": "Answer", "text": "No. Everything is encrypted on your device with a key only your passphrase or recovery code can unlock. Tuckmark has no server or analytics. With sync on, Google stores only the encrypted vault, which it can't read." } },
+    { "@type": "Question", "name": "What happens if I forget my passphrase?", "acceptedAnswer": { "@type": "Answer", "text": "Use the recovery code you saved during setup: choose Use recovery code on the lock screen and set a new passphrase. Without the passphrase or the code, nobody can open the vault, including the developer." } },
+    { "@type": "Question", "name": "What is a decoy passphrase?", "acceptedAnswer": { "@type": "Answer", "text": "A second passphrase that opens a separate, harmless-looking vault. If someone forces you to unlock Tuckmark, type the decoy instead of your real passphrase. Both vaults are stored at the same size, so nothing shows a second one exists." } },
+    { "@type": "Question", "name": "Does Tuckmark sync between computers?", "acceptedAnswer": { "@type": "Answer", "text": "If you want it to. Turn on encrypted sync during setup or in Settings, and the encrypted vault travels through your Google account. Changes from two computers merge item by item." } },
+    { "@type": "Question", "name": "Is Tuckmark free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Tuckmark is free, with no ads, no tracking and no paid tier. Its code is public on GitHub under the Sustainable Use License." } }
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap site-head">
+  <a class="brand" href="./"><img src="img/icon-128.png" alt="" width="36" height="36">Tuckmark</a>
+  <nav class="site-nav" aria-label="Main">
+    <a href="#features">Features</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/sharad2802/tuckmark/blob/main/docs/guide.md">Guide</a>
+    <a href="https://github.com/sharad2802/tuckmark">GitHub</a>
+  </nav>
+  <a class="btn btn-main btn-small" href="#install">Get Tuckmark</a>
+</header>
+
+<main id="main">
+  <section class="wrap hero">
+    <div class="hero-copy">
+      <h1>Password-protect your bookmarks in Chrome</h1>
+      <p class="lead">Tuckmark is a free Chrome extension that keeps your bookmarks and notes behind a passphrase. Everything is encrypted on your device, so nobody who opens your browser can see what you've saved.</p>
+      <div class="actions">
+        <a class="btn btn-main" href="#install">Get Tuckmark, it's free</a>
+        <a class="btn btn-line" href="https://github.com/sharad2802/tuckmark">See the code on GitHub</a>
+      </div>
+      <p class="hero-note muted">No account and no server. Works in Chrome, Edge and Brave.</p>
+    </div>
+
+    <div class="demo-col">
+      <svg class="rb rb-a" aria-hidden="true" viewBox="0 0 60 200" width="78" height="260"><path d="M0 0H60V200L30 174L0 200Z" fill="#272343"/></svg>
+      <svg class="rb rb-b" aria-hidden="true" viewBox="0 0 60 200" width="64" height="214"><path d="M0 0H60V200L30 174L0 200Z" fill="#FFD803"/></svg>
+      <svg class="rb rb-c" aria-hidden="true" viewBox="0 0 60 200" width="52" height="174"><path d="M2 2H58V196L30 172L2 196Z" fill="none" stroke="#272343" stroke-width="3"/></svg>
+
+      <div class="demo">
+        <p class="demo-title" id="demo-title">Try it: unlock with either passphrase</p>
+        <div class="pass" role="group" aria-labelledby="demo-title">
+          <button type="button" data-vault="real" aria-pressed="true">maple river window</button>
+          <button type="button" data-vault="decoy" aria-pressed="false">blue kettle sunday</button>
+        </div>
+        <div class="popup">
+          <div class="popup-head">
+            <span class="logo-wrap"><img src="img/icon-128.png" alt="" width="22" height="22"><span class="mark" id="mark" role="img" aria-label="Private mark: this is your real vault"></span></span>
+            Tuckmark
+            <span class="label">Your vault</span>
+          </div>
+          <ul class="rows" id="rows" aria-live="polite">
+            <li><span class="letter" aria-hidden="true">Q</span><span class="text"><span class="title">Quarterly roadmap</span><span class="site">docs.google.com</span></span></li>
+            <li><span class="letter" aria-hidden="true">S</span><span class="text"><span class="title">Salary benchmarks 2026</span><span class="site">levels.fyi</span></span></li>
+            <li><span class="letter" aria-hidden="true">J</span><span class="text"><span class="title">Job applications tracker</span><span class="site">notion.so</span></span></li>
+            <li><span class="letter" aria-hidden="true">P</span><span class="text"><span class="title">Surprise party plans</span><span class="site">docs.google.com</span></span></li>
+            <li><span class="letter" aria-hidden="true">F</span><span class="text"><span class="title">Flight to Goa, Dec 18</span><span class="site">makemytrip.com</span></span></li>
+          </ul>
+          <div class="popup-foot">Locks in 5:00</div>
+        </div>
+      </div>
+      <p class="caption" id="caption">Your real passphrase opens your real bookmarks. The yellow dot on the icon, which only you know about, tells you this is the real one.</p>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="why">
+    <div class="wrap why">
+      <div class="why-copy">
+        <h2 id="why">Why hide bookmarks in Chrome?</h2>
+        <p>Chrome's bookmarks are open to anyone who sits at your computer. Incognito keeps nothing, so the links you meant to keep are gone when the window closes.</p>
+        <p>Tuckmark sits in between: your links stay saved, but only you can open them. And if someone makes you unlock, a decoy passphrase opens a second, harmless vault instead.</p>
+      </div>
+      <div class="table-box">
+        <table>
+          <caption>Tuckmark compared with Chrome's own options</caption>
+          <thead>
+            <tr><td></td><th scope="col">Chrome bookmarks</th><th scope="col">Incognito</th><th scope="col" class="us">Tuckmark</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Hidden from others</th><td>No</td><td>Nothing is kept</td><td class="us">Yes, behind a passphrase</td></tr>
+            <tr><th scope="row">Encrypted on your device</th><td>No</td><td>Nothing is kept</td><td class="us">AES-256</td></tr>
+            <tr><th scope="row">Still there tomorrow</th><td>Yes</td><td>No</td><td class="us">Yes</td></tr>
+            <tr><th scope="row">Opens links without history</th><td>No</td><td>Yes</td><td class="us">Yes, one switch</td></tr>
+            <tr><th scope="row">Decoy if you're made to unlock</th><td>No</td><td>No</td><td class="us">Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap features" id="features" aria-labelledby="features-h">
+    <h2 id="features-h">Everything you'd want from bookmarks, locked</h2>
+    <div class="groups">
+      <div>
+        <h3>Save</h3>
+        <p>One click saves the page you're on to the folder you used last, with Undo.</p>
+        <p>Save all puts every open tab into a new folder.</p>
+        <p>Right-click any page to save it with a name and folder.</p>
+      </div>
+      <div>
+        <h3>Find and open</h3>
+        <p>Press Ctrl+Shift+Y, type a few letters, press Enter.</p>
+        <p>A Normal / Incognito switch decides where links open.</p>
+        <p>Go fullscreen for your whole library as thumbnails.</p>
+      </div>
+      <div>
+        <h3>Keep it private</h3>
+        <p>A decoy passphrase opens a harmless second vault.</p>
+        <p>A recovery code gets you back in if you forget.</p>
+        <p>Auto-locks after you've been away, and when Chrome closes.</p>
+      </div>
+      <div>
+        <h3>Notes and sync</h3>
+        <p>Encrypted notes with lists, checklists and links.</p>
+        <p>Optional encrypted sync to your other computers.</p>
+        <p>Back up everything as one encrypted file.</p>
+      </div>
+    </div>
+  </section>
+
+  <figure class="shot">
+    <img src="img/fullscreen.webp" width="1440" height="830" loading="lazy" decoding="async" alt="Tuckmark's fullscreen library: folders down the side and bookmarks as cards with page images">
+    <figcaption>The fullscreen library, with each page's image. Turn images off and Tuckmark makes no requests to websites at all.</figcaption>
+  </figure>
+
+  <section class="band-dark" id="install" aria-labelledby="install-h">
+    <div class="wrap install">
+      <h2 id="install-h">How to start using Tuckmark</h2>
+      <ol class="steps">
+        <li><span class="n" aria-hidden="true">1</span><span><strong>Download it</strong>Get the zip from the latest release on GitHub and unzip it.</span></li>
+        <li><span class="n" aria-hidden="true">2</span><span><strong>Add it to Chrome</strong>Open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked and choose the folder.</span></li>
+        <li><span class="n" aria-hidden="true">3</span><span><strong>Choose a passphrase</strong>Four random words work well. Save the recovery code, then press Save on any page.</span></li>
+      </ol>
+      <div class="actions">
+        <a class="btn btn-main" href="https://github.com/sharad2802/tuckmark/releases/latest">Download Tuckmark</a>
+        <a href="https://github.com/sharad2802/tuckmark/blob/main/docs/guide.md">Read the user guide</a>
+      </div>
+      <p class="soon">Coming soon to the Chrome Web Store.</p>
+    </div>
+  </section>
+
+  <section class="wrap privacy" id="privacy" aria-labelledby="privacy-h">
+    <h2 id="privacy-h">How Tuckmark keeps your bookmarks private</h2>
+    <div class="privacy-body">
+      <ul>
+        <li>Everything is encrypted with AES-256-GCM before it's stored. Your passphrase unlocks the key and is never stored.</li>
+        <li>No account, no server and no analytics. Nothing is ever sent to the developer, and this website has no tracking either.</li>
+        <li>Tuckmark never reads your Chrome bookmarks or history. Extra permissions are asked for only when you use the feature that needs them.</li>
+        <li>The stored vault gives away neither how much you've saved nor whether a decoy exists.</li>
+        <li>The code is public on GitHub, so anyone can check it.</li>
+      </ul>
+      <p><a href="https://github.com/sharad2802/tuckmark/blob/main/SECURITY.md">Read the security design</a> or the <a href="https://github.com/sharad2802/tuckmark/blob/main/PRIVACY.md">privacy policy</a>.</p>
+    </div>
+  </section>
+
+  <section class="band" id="faq" aria-labelledby="faq-h">
+    <div class="faq">
+      <h2 id="faq-h">Questions people ask</h2>
+      <details><summary><h3>How do I password-protect bookmarks in Chrome?</h3><span class="chev" aria-hidden="true">+</span></summary><p>Chrome has no built-in way to lock bookmarks. Add Tuckmark, choose a passphrase, and save pages with its Save button or the right-click menu. They're stored encrypted, and nobody can see them without your passphrase. Your regular Chrome bookmarks aren't touched.</p></details>
+      <details><summary><h3>Can I hide bookmarks from other people who use my computer?</h3><span class="chev" aria-hidden="true">+</span></summary><p>Yes. Bookmarks saved in Tuckmark don't appear in Chrome's bookmark bar or bookmark manager. They're visible only inside Tuckmark after you unlock it, and it locks itself after a few minutes away and whenever Chrome closes.</p></details>
+      <details><summary><h3>Can I open my bookmarks in incognito?</h3><span class="chev" aria-hidden="true">+</span></summary><p>Yes. Set the switch to Incognito and every link opens in an incognito window, so the visit isn't added to your history. Turn on Allow in Incognito for Tuckmark in <code>chrome://extensions</code> first.</p></details>
+      <details><summary><h3>Can the developer or Google read my bookmarks?</h3><span class="chev" aria-hidden="true">+</span></summary><p>No. Everything is encrypted on your device with a key only your passphrase or recovery code can unlock. Tuckmark has no server or analytics. With sync on, Google stores only the encrypted vault, which it can't read.</p></details>
+      <details><summary><h3>What happens if I forget my passphrase?</h3><span class="chev" aria-hidden="true">+</span></summary><p>Use the recovery code you saved during setup: choose Use recovery code on the lock screen and set a new passphrase. Without the passphrase or the code, nobody can open the vault, including the developer.</p></details>
+      <details><summary><h3>What is a decoy passphrase?</h3><span class="chev" aria-hidden="true">+</span></summary><p>A second passphrase that opens a separate, harmless-looking vault. If someone forces you to unlock Tuckmark, type the decoy instead of your real passphrase. Both vaults are stored at the same size, so nothing shows a second one exists.</p></details>
+      <details><summary><h3>Does Tuckmark sync between computers?</h3><span class="chev" aria-hidden="true">+</span></summary><p>If you want it to. Turn on encrypted sync during setup or in Settings, and the encrypted vault travels through your Google account. Changes from two computers merge item by item.</p></details>
+      <details><summary><h3>Is Tuckmark free?</h3><span class="chev" aria-hidden="true">+</span></summary><p>Yes. Tuckmark is free, with no ads, no tracking and no paid tier. Its code is public on GitHub under the Sustainable Use License.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap site-foot">
+  <span class="brand"><img src="img/icon-128.png" alt="" width="28" height="28">Tuckmark</span>
+  <nav aria-label="Footer">
+    <a href="https://github.com/sharad2802/tuckmark/blob/main/docs/guide.md">User guide</a>
+    <a href="https://github.com/sharad2802/tuckmark/releases">What's new</a>
+    <a href="https://github.com/sharad2802/tuckmark/blob/main/PRIVACY.md">Privacy policy</a>
+    <a href="https://github.com/sharad2802/tuckmark/blob/main/LICENSE">Licence</a>
+    <a href="https://github.com/sharad2802/tuckmark/issues">Report a problem</a>
+  </nav>
+  <span>Made by <a href="https://github.com/sharad2802">Sharad</a></span>
+</footer>
+
+<script src="demo.js" defer></script>
+</body>
+</html>
