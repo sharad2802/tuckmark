@@ -45,8 +45,8 @@ A lock only helps until someone stands over you and says "open it". So Tuckmark 
 | **Recovery code** | A 20-character code that gets you back in if you forget your passphrase. Copy, download, print, or send it to Gmail or Google Keep |
 | **Save all tabs** | One click saves every tab in the window into a new folder, like *Tabs · 1 Dec*. Rename it or **Undo** straight away, and **Open all** brings the whole set back in one window. In fullscreen, pick which window to save |
 | **One-click save** | Press **Save** and the page goes into the folder you used last. The message that follows offers **Change** and **Undo** |
-| **Folders** | Pick a folder when you want to, and make a new one on the spot |
-| **Go fullscreen** | One button opens your library in its own fullscreen window: folders down the side, a wide list with Folder and Last opened, and **Exit fullscreen** (<kbd>Esc</kbd>) |
+| **Folders** | Pick a folder when you want to, and make a new one on the spot. Rename or delete a folder from its **⋯** menu; deleting asks whether to move what's inside or delete it too, with **Undo** |
+| **Go fullscreen** | One button opens your library in its own fullscreen window: folders down the side, a wide list with Folder and Last opened, and **Exit fullscreen** (<kbd>Esc</kbd>). Pressing it again brings that window forward instead of opening another |
 | **Thumbnails** | In fullscreen, switch between List and Thumbnails. Cards show each page's image, or the site's icon when there isn't one. Only image addresses are saved, and images can be turned off |
 | **Get images** | Bookmarks saved without a page image, like saved tabs or right-click saves, get one in a click. Chrome asks first, for just those sites, and the access is given back when it's done |
 | **Keyboard first** | The search box is ready as soon as you unlock. Arrow keys move, <kbd>Enter</kbd> opens, <kbd>Shift</kbd>+<kbd>Enter</kbd> opens in the other mode, <kbd>/</kbd> jumps back to search |
@@ -114,6 +114,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - With two or more web pages open, a highlighted strip above the footer says how many tabs are open. Press **Save all**: every web tab goes into a new folder named for the day, like **Tabs · 1 Dec**, and the folder opens.
 - The first time, Tuckmark explains why Chrome will ask to "Read your browsing history". That's how Chrome names the `tabs` permission; Tuckmark only reads the title and address of your open tabs, and only when you press Save. Choose **Not now** and nothing changes. If you decline in Chrome, **Try again** asks once more.
 - Browser pages like `chrome://extensions`, and the same address open twice, are skipped. The folder shows when it was saved and how many tabs were kept, like *6 of 7 tabs*.
+- The tab you're on also gets its page image while saving; the others can get theirs with **Get images** in fullscreen.
 - **Rename** and **Undo** sit in the strip right after saving. Reopen Tuckmark with the same tabs and the strip says they're already saved, with **Open folder**, so a second click can't make a copy.
 - **Open all** reopens the whole folder in one new window, in Normal or Incognito, whichever the switch is set to.
 - In fullscreen, the strip sits under the top bar. Pick one of your other windows by its first tab and tab count, then **Save tabs**. Incognito windows show only their tab count until you save them. The **×** hides the strip until you next open fullscreen.
@@ -140,6 +141,8 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Tuckmark only reads the page you are on, when you click its button. Every image address it finds is saved, and the first one that loads is shown. Images load only for cards on screen.
 - Press **Exit fullscreen** or <kbd>Esc</kbd> to leave fullscreen.
 - In Thumbnails, if some bookmarks have no page image (tabs saved with **Save all**, right-click saves, or pages saved before 1.2), a strip offers **Get images**. Chrome asks to let Tuckmark read just those sites, by name. Tuckmark then downloads each page without your cookies, reads its image tags the same way as when you save, and gives the access back when it's done. It shows its progress, then how many images it found. Pages with no image, or sites that can't be read, keep the site icon; opening the page and clicking the Tuckmark button still fills it in.
+- Tuckmark looks for the page's picture in this order: its sharing tags (`og:image`, Twitter, JSON-LD), the video player's poster, image addresses in the page's player settings, other image tags, then the largest picture on the page, including lazily loaded ones (`data-…` attributes and `srcset`). Each bookmark keeps up to three image addresses, one of each kind first, and a card tries them in turn: for example sharing tag, then poster, then player settings, then the site icon. When a page is fetched again, images it already had stay first, so a card keeps its picture. A card only counts as broken when none of its images load, even with extra time. Pictures of at least 200 pixels are preferred, but a smaller one that loads still beats the site icon; it's shown whole over a blurred copy. Pages checked by an older version that found nothing, and cards whose saved image stopped loading, are offered again.
+- Some sites answer a first visit with a short browser check instead of the page. Get images counts those separately and offers **Retry with cookies**, which fetches just those pages again with this browser's cookies for those sites, as when you visit them. It's asked for every time, and the site access is still given back afterwards. The check's pass in Chrome expires after a while; if a retry is still blocked, the strip says so, with **Open site**: visit the site once, then **Retry with cookies** within a few minutes.
 - **Settings → Fullscreen → Show page images** turns images and site icons off. Cards then show the first letter, and Tuckmark makes no requests to websites at all.
 
 ### Notes
@@ -147,6 +150,15 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Choose the folder from the menu at the top, or make a new one there. Use the toolbar for bold, italic, bulleted and numbered lists, checklists and links. <kbd>Enter</kbd> adds the next list item, and <kbd>Enter</kbd> on an empty one ends the list. Checklist items are real checkboxes, and the footer counts what's done.
 - **Aa** at the end of the toolbar sets the note's font: **Sans**, **Serif** or **Mono**. Each note keeps its own.
 - For longer writing, press **Open in a tab**. Deleting a note offers **Undo**.
+
+### Rename or delete a folder
+- In the popup, pick a folder: the line under the folder chips names it, with its counts and a **⋯** button. In fullscreen, the **⋯** appears when you point at a folder in the sidebar.
+- **Rename folder** edits the name in place: <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels.
+- **Delete folder** removes an empty folder straight away. If it has bookmarks or notes, Tuckmark asks whether to **move them** to another folder (the one you used last is picked) or **delete them too**. Either way the message that follows has **Undo**, which brings back the folder and everything in it.
+
+### Open tabs in Settings
+- **Settings → Open tabs** shows whether Tuckmark may read your open tabs for **Save all tabs**, with **Remove access** to give the permission back to Chrome.
+- **Save tabs bar in fullscreen** turns the fullscreen strip off for good. Its **×** only hides it until fullscreen opens again.
 
 ### Lock, back up and restore
 - Press the lock icon to lock straight away, or let auto-lock do it.
@@ -174,7 +186,7 @@ On the lock screen, choose **Use recovery code**, enter the code, and set a new 
 - With sync on, each save first merges changes from your other computers. The newest passphrase and recovery code always win, so an out-of-date computer can't bring back an old one.
 - The extension asks for five permissions: `storage`, `contextMenus`, `activeTab`, `alarms` and `scripting`. `scripting` only runs when you save the page you're on, to find its preview image. Tuckmark never reads your browsing history or your Chrome bookmarks.
 - **Save all tabs** needs one more, `tabs`, which is optional: Chrome asks only when you first press **Save all**, so installing or updating Tuckmark never shows it. Chrome words it as "Read your browsing history", but Tuckmark only reads the titles and addresses of the tabs open right now, at the moment you press Save.
-- **Get images** asks for access to specific sites, and only those that need an image: Chrome lists them by name. Tuckmark fetches each page once, without cookies, and removes the access as soon as it's done. Nothing is sent anywhere else.
+- **Get images** asks for access to specific sites, and only those that need an image: Chrome lists them by name. Tuckmark fetches each page once, without cookies, and removes the access as soon as it's done. Nothing is sent anywhere else. Pages are fetched without cookies, unless you press **Retry with cookies** for pages that asked for a browser check.
 - Thumbnails store only image addresses, inside the encrypted vault. Images and site icons load from their websites only in fullscreen, and only while Show page images is on.
 
 Full details are in [SECURITY.md](SECURITY.md), and what is and isn't collected is in [PRIVACY.md](PRIVACY.md).
@@ -186,10 +198,10 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 ```sh
 npm install          # once, for the browser tests
 npm test             # 21 vault and encryption tests, run in Node in a few seconds
-npm run test:e2e     # 130 end-to-end tests that drive the real extension in Chrome
+npm run test:e2e     # 149 end-to-end tests that drive the real extension in Chrome
 ```
 
-The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving all tabs (the permission note, declining, skipped pages, Rename, Undo, already-saved and Open all, in the popup and fullscreen), Get images (declining, fetching, sites that fail, and the access given back), saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, sorting and dragging into your own order, empty folders, bulleted and numbered lists, note fonts, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
+The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving all tabs (the permission note, declining, skipped pages, Rename, Undo, already-saved and Open all, in the popup and fullscreen), Get images (declining, fetching, sites that fail, browser-check pages and Retry with cookies, and the access given back), the image finder's video posters, player settings and lazy images, saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, sorting and dragging into your own order, empty folders, bulleted and numbered lists, note fonts, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
 The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), vaults saved before compression, the vault shrinking after deletes, how many bookmarks fit in sync, fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 

@@ -101,9 +101,17 @@ export const app = {
     if (!this.inTab) window.close();
   },
 
+  // Brings an open fullscreen library forward instead of opening a second one.
   async goFullscreen() {
-    const from = `&from=${this.win.id}${this.win.incognito ? '&incognito' : ''}`;
-    await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab&full${from}`), state: 'fullscreen' });
+    const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB'] }).catch(() => []);
+    const open = contexts.find((c) => new URL(c.documentUrl).searchParams.has('full'));
+    if (open) {
+      await chrome.tabs.update(open.tabId, { active: true });
+      await chrome.windows.update(open.windowId, { focused: true });
+    } else {
+      const from = `&from=${this.win.id}${this.win.incognito ? '&incognito' : ''}`;
+      await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?tab&full${from}`), state: 'fullscreen' });
+    }
     window.close();
   },
 

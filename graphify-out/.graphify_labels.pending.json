@@ -5,7 +5,7 @@
   "3": "e2e.mjs",
   "4": "README.md",
   "5": "manifest.json",
-  "6": "app.js",
+  "6": "shell.js",
   "7": "steps",
   "8": "notes.js",
   "9": "Improvement record",
@@ -14,5 +14,6 @@
   "12": "tabs.js",
   "13": "package.json",
   "14": "Do later",
-  "15": "preview.js"
+  "15": "preview.js",
+  "16": "app.js"
 }

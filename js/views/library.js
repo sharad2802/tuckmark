@@ -1,7 +1,8 @@
 import * as vault from '../vault.js';
 import { h, icon, segmented, domainOf, initial, dropMenu, logoMark, SAVE_FAILED } from '../ui.js';
 import { uid } from '../defaults.js';
-import { tabStrip, sessionHead } from './tabs.js';
+import { tabStrip } from './tabs.js';
+import { folderHead } from './folders.js';
 
 export const MARKS = { amber: '#EF9F27', pink: '#D4537E', blue: '#378ADD', green: '#639922' };
 
@@ -220,7 +221,7 @@ function defaultFolder(app) {
   return folders.find((f) => f.id === prefs.lastFolderId) || folders[0];
 }
 
-async function undoable(app, label, apply, revert) {
+export async function undoable(app, label, apply, revert) {
   apply();
   try {
     await app.persist();
@@ -424,7 +425,7 @@ export function library(app) {
     saveCard(app),
     folderChips(app, app.data.bookmarks, (id) => { app.ui.folder = id; app.refresh(); }),
     keys,
-    app.ui.folder !== 'all' && sessionHead(app, app.ui.folder),
+    app.ui.folder !== 'all' && folderHead(app, app.ui.folder),
     list,
     tabStrip(app),
     footer(app, app.win.incognito ? "Visits here aren't recorded" : null, app.win.incognito ? 'violet' : '')

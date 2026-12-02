@@ -1,6 +1,7 @@
 import { h, icon, segmented, logoMark } from '../ui.js';
 import { MARKS, syncStatus, lockTimer } from './library.js';
 import { addFolder } from './save.js';
+import { folderMenu, moreButton, renameIn } from './folders.js';
 
 export async function isFullscreen() {
   try {
@@ -27,6 +28,17 @@ function folders(app, nav) {
   const home = nav === 'notes' ? 'notes' : 'library';
   const pick = (id) => { app.ui[key] = id; app.go(home); };
 
+  const folderRow = (folder, item) => {
+    const more = moreButton(folder);
+    const row = h('div', { class: 'fs-folder-row' }, item, more);
+    more.addEventListener('click', () => {
+      if (row.querySelector('.folder-menu')) return;
+      row.append(folderMenu(app, folder, { trigger: more, onRename: () => renameIn(app, folder, row, () => app.go(home)) }));
+      row.querySelector('.folder-menu button').focus();
+    });
+    return row;
+  };
+
   const add = h('div', { class: 'fs-new' });
   const showAdd = () => {
     const field = h('input', { class: 'input', placeholder: 'Folder name', 'aria-label': 'New folder name', maxLength: 40 });
@@ -48,7 +60,7 @@ function folders(app, nav) {
     h('div', { class: 'fs-label-small' }, 'Folders'),
     h('div', { class: 'fs-folders' },
       sideItem('folder', nav === 'notes' ? 'All notes' : 'All bookmarks', items.length, current === 'all', () => pick('all'), 'folder'),
-      data.folders.map((f) => sideItem('folder', f.name, items.filter((x) => x.folderId === f.id).length, current === f.id, () => pick(f.id), 'folder')),
+      data.folders.map((f) => folderRow(f, sideItem('folder', f.name, items.filter((x) => x.folderId === f.id).length, current === f.id, () => pick(f.id), 'folder'))),
       add
     )
   ];

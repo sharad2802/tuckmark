@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Tuckmark – Secure, Private Bookmarks & Notes",
   "short_name": "Tuckmark",
-  "version": "1.8.0",
+  "version": "1.11.2",
   "description": "Encrypted bookmarks and notes behind a passphrase. Open links in normal or incognito, sync and back up safely.",
   "minimum_chrome_version": "127",
   "incognito": "spanning",
