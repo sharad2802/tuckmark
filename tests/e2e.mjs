@@ -1316,7 +1316,7 @@ await test('Preview: unsafe or unknown values are dropped before saving', async 
     ];
   });
   assert.deepEqual(clean[0], { candidates: [], icon: null, checked: true });
-  assert.deepEqual(clean[1], { candidates: [{ url: 'https://img.test/a.png', source: null, width: null, height: null }], icon: null });
+  assert.deepEqual(clean[1], { candidates: [{ url: 'https://img.test/a.png', source: null }], icon: null });
 });
 
 // Save all tabs. Chrome's permission prompt and real windows can't be driven
@@ -1616,6 +1616,19 @@ await test('Get images: only in Thumbnails, and never with page images turned of
   await page.unroute(/^https:\/\/(a|b)\.test\//);
   await open();
   await page.setViewportSize({ width: 400, height: 640 });
+});
+
+await test('Preview: only two image addresses are kept, and older entries are trimmed on unlock', async () => {
+  const kept = await page.evaluate(async () => {
+    const { cleanPreview, compactPreviews } = await import('./js/preview.js');
+    const six = Array.from({ length: 6 }, (_, i) => ({ url: `https://img.test/${i}.png`, source: 'img', width: 1200, height: 630 }));
+    const data = { bookmarks: [{ preview: { candidates: six, icon: 'https://site.test/icon.png' } }, { title: 'none' }] };
+    return [cleanPreview({ candidates: six }).candidates.length, compactPreviews(data), data.bookmarks[0].preview, compactPreviews(data)];
+  });
+  assert.equal(kept[0], 2);
+  assert.equal(kept[1], true);
+  assert.deepEqual(kept[2], { candidates: [{ url: 'https://img.test/0.png', source: 'img' }, { url: 'https://img.test/1.png', source: 'img' }], icon: 'https://site.test/icon.png' });
+  assert.equal(kept[3], false, 'already trimmed entries are left alone');
 });
 
 await test('No page errors during the whole run', async () => {

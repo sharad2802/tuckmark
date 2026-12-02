@@ -133,8 +133,9 @@ export async function save(ctx, data) {
   await reconcile(ctx, data);
   const record = await getRecord();
   const other = 1 - ctx.slot;
-  const otherSize = boxSize(record.slots[other].box);
-  let box = await seal(ctx.mk, data, otherSize);
+  // The real vault sets the size of both slots, so it can shrink again after
+  // deletions. A decoy session can't re-encrypt the real slot, so it keeps up.
+  let box = await seal(ctx.mk, data, data.kind === 'real' ? 0 : boxSize(record.slots[other].box));
 
   if (data.kind === 'real') {
     if (data.decoy) {

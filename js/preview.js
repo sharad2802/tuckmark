@@ -93,14 +93,29 @@ export function findPreview(doc = document, base = location.href) {
 export function cleanPreview(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const url = (value) => (typeof value === 'string' && /^https:\/\//i.test(value) && value.length <= 2048 ? value : null);
-  const size = (value) => (Number.isFinite(value) && value > 0 && value < 100_000 ? Math.round(value) : null);
   const list = Array.isArray(raw.candidates) ? raw.candidates : raw.url ? [{ url: raw.url, source: raw.sourceTag, width: raw.width, height: raw.height }] : [];
+  // Two addresses are kept: the first almost always loads, the second covers it.
+  // Image sizes aren't stored; they're measured when a card is shown.
   const candidates = list
-    .map((c) => c && { url: url(c.url), source: SOURCES.includes(c.source) ? c.source : null, width: size(c.width), height: size(c.height) })
+    .map((c) => c && { url: url(c.url), source: SOURCES.includes(c.source) ? c.source : null })
     .filter((c) => c && c.url)
-    .slice(0, 6);
+    .slice(0, 2);
   const icon = url(raw.icon);
   return candidates.length || icon ? { candidates, icon } : { candidates: [], icon: null, checked: true };
+}
+
+// Trims image entries saved by older versions, which kept up to six addresses
+// with their sizes. Returns whether anything changed.
+export function compactPreviews(data) {
+  let changed = false;
+  for (const b of data.bookmarks) {
+    if (!b.preview) continue;
+    const lean = cleanPreview(b.preview);
+    if (JSON.stringify(lean) === JSON.stringify(b.preview)) continue;
+    b.preview = lean;
+    changed = true;
+  }
+  return changed;
 }
 
 const sizes = new Map();

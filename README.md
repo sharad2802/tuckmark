@@ -152,7 +152,7 @@ Requires Chrome 127 or later. It also works in Edge, Brave and other Chromium br
 - Press the lock icon to lock straight away, or let auto-lock do it.
 - **Settings → Export backup** downloads an encrypted `.vault` file.
 - **Settings → Restore** opens a tab where you pick a `.vault` file, enter the passphrase it was made with, and choose **Merge** or **Replace**. Only web addresses are restored.
-- The footer always shows the sync status: **Synced**, **On this device only**, **Sync paused**, or **Sync full** when the vault is too big for Chrome sync. Click it to open Settings.
+- The footer always shows the sync status: **Synced**, **On this device only**, **Sync paused**, or **Sync full** when the vault is too big for Chrome sync. Chrome gives each extension about 100 KB; compressed, that's room for around 150 bookmarks with page images, or about twice as many without. Click it to open Settings.
 
 ### Decoy passphrase (optional)
 1. **Settings → Decoy passphrase**. Enter your real passphrase, then a different decoy passphrase twice.
@@ -168,7 +168,7 @@ On the lock screen, choose **Use recovery code**, enter the code, and set a new 
 ## How it keeps your data safe
 
 - A random 256-bit key encrypts the whole vault. Your passphrase only unlocks that key, so changing your passphrase doesn't re-encrypt everything.
-- Data is padded to fixed sizes before encryption, so the stored size gives little away about how much you've saved.
+- Data is compressed, then padded to set sizes (4, 6, 8, 12, 16, 24 KB and so on) before encryption, so the stored size gives little away about how much you've saved. The vault shrinks again when you delete things.
 - Storage always holds two vault slots of equal size. Without a decoy, the second one is random data, so nobody can tell from the stored data whether a decoy exists.
 - While unlocked, the key lives only in Chrome's memory-only session storage, which is cleared when Chrome closes.
 - With sync on, each save first merges changes from your other computers. The newest passphrase and recovery code always win, so an out-of-date computer can't bring back an old one.
@@ -185,13 +185,13 @@ There are two test suites. GitHub runs both on every push, and the **Tests** bad
 
 ```sh
 npm install          # once, for the browser tests
-npm test             # 18 vault and encryption tests, run in Node in a few seconds
-npm run test:e2e     # 129 end-to-end tests that drive the real extension in Chrome
+npm test             # 21 vault and encryption tests, run in Node in a few seconds
+npm run test:e2e     # 130 end-to-end tests that drive the real extension in Chrome
 ```
 
 The end-to-end suite loads Tuckmark into Chrome and clicks through it like a person would. It covers setup (including the sync choice), recovery codes (copy, download, print, Gmail, Keep), one-click save with Undo, saving all tabs (the permission note, declining, skipped pages, Rename, Undo, already-saved and Open all, in the popup and fullscreen), Get images (declining, fetching, sites that fail, and the access given back), saving and editing bookmarks, the bookmark menu, keyboard search and opening, folders, search, normal and incognito opening, notes, lockout, themes, auto-lock (including the background timer), changing the passphrase, recovery, the decoy, the private mark, Chrome sync, export, delete, restore (merge and replace), right-click saving, Go fullscreen, sorting and dragging into your own order, empty folders, bulleted and numbered lists, note fonts, the fullscreen library in list and thumbnail views (site icons, page images, keyboard, and that nothing is loaded when images are off), and the preview finder for every kind of page tag it reads. It also checks that no title, address or passphrase ever reaches storage in plain text. Set `CHROME_PATH` to use a specific Chrome build.
 
-The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
+The Node suite tests the vault code directly with a mocked `chrome.storage` that enforces Chrome's sync write limit. It covers encryption and unlocking, equal-size slots, the decoy, recovery codes, backups, large vaults (600 bookmarks), vaults saved before compression, the vault shrinking after deletes, how many bookmarks fit in sync, fast autosave staying inside sync limits, and two computers sharing one vault: edits merge, deletes stay deleted, and an out-of-date computer can't bring back an old passphrase or recovery code.
 
 ### Manual checks
 
@@ -217,7 +217,7 @@ manifest.json      Manifest V3 configuration
 background.js      Right-click menu, auto-lock timer, pending sync uploads
 popup.html         The whole interface (also opens in a tab for restoring backups)
 print.html         Printable recovery code page
-js/crypto.js       Key derivation, key wrapping, padded encryption, recovery codes
+js/crypto.js       Key derivation, key wrapping, compressed and padded encryption, recovery codes
 js/vault.js        Storage, vault slots, decoy, backups, sync, lockout
 js/session.js      Holds the unlocked key in memory-only session storage
 js/views/          One file per group of screens
