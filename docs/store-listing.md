@@ -18,7 +18,7 @@ Hide and password-protect bookmarks and notes. Encrypted on your device, with in
 ```
 Tuckmark keeps private bookmarks and notes behind a passphrase. Everything is encrypted on your device, so nobody who opens your browser can see what you've saved.
 
-Chrome's own bookmarks are visible to anyone using your computer, and incognito forgets everything when you close it. Tuckmark gives you a locked, encrypted place for the links and notes you want to keep to yourself, and opens them in a normal tab or incognito, your choice.
+Chrome's own bookmarks are visible to anyone using your computer, and incognito forgets everything when you close it. Tuckmark gives you a locked, encrypted place for the links and notes you want to keep to yourself, and opens them in a normal tab or incognito, your choice. Keep your interview prep and job search apart from your work bookmarks, even on a laptop other people use.
 
 WHAT YOU CAN DO
 • Password-protect bookmarks: save any page in one click, or right-click and choose Save to Tuckmark
@@ -42,6 +42,8 @@ HOW YOUR DATA IS PROTECTED
 • Free, with all the code public on GitHub: https://github.com/sharad2802/tuckmark
 
 Tuckmark also works in Microsoft Edge, Brave and other Chromium browsers.
+
+Website: https://sharad2802.github.io/tuckmark/
 ```
 
 **Screenshots** (1280×800, up to 5; captions are for your reference)
@@ -90,4 +92,4 @@ Tuckmark stores the user's bookmarks and notes in an encrypted, passphrase-locke
 
 **Topics:** `chrome-extension`, `bookmarks`, `bookmark-manager`, `private-bookmarks`, `password-protected`, `encrypted-notes`, `incognito`, `privacy`, `encryption`, `aes-256`, `manifest-v3`, `notes`, `security`
 
-After the store listing is live, put its link at the top of the README's **Install** section.
+**Store page:** https://chromewebstore.google.com/detail/tuckmark-%E2%80%93-secure-private/jcpjpajjgokifnnldknnpngandimcaji

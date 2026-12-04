@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://chromewebstore.google.com/detail/tuckmark-%E2%80%93-secure-private/jcpjpajjgokifnnldknnpngandimcaji"><img alt="Chrome Web Store" src="https://img.shields.io/chrome-web-store/v/jcpjpajjgokifnnldknnpngandimcaji?color=272343&label=Chrome%20Web%20Store"></a>
   <a href="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/sharad2802/tuckmark/actions/workflows/test.yml/badge.svg"></a>
   <a href="https://github.com/sharad2802/tuckmark/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sharad2802/tuckmark?color=272343&label=release"></a>
   <img alt="Sustainable Use License" src="https://img.shields.io/badge/licence-Sustainable%20Use-272343">
@@ -25,7 +26,9 @@
 
 ## Install
 
-Tuckmark is coming to the Chrome Web Store. Until then, install it from GitHub:
+**[Add Tuckmark to Chrome](https://chromewebstore.google.com/detail/tuckmark-%E2%80%93-secure-private/jcpjpajjgokifnnldknnpngandimcaji)** from the Chrome Web Store, then pin it from the puzzle-piece menu. To open links in incognito, click **Details** on its card in `chrome://extensions` and turn on **Allow in Incognito**.
+
+To install it by hand instead:
 
 1. Download `tuckmark-<version>.zip` from the [latest release](https://github.com/sharad2802/tuckmark/releases/latest) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
