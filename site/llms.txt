@@ -12,6 +12,7 @@
 
 ## Links
 
+- [Chrome Web Store](https://chromewebstore.google.com/detail/tuckmark-%E2%80%93-secure-private/jcpjpajjgokifnnldknnpngandimcaji)
 - [Website](https://sharad2802.github.io/tuckmark/)
 - [Source code](https://github.com/sharad2802/tuckmark)
 - [Latest release](https://github.com/sharad2802/tuckmark/releases/latest)
